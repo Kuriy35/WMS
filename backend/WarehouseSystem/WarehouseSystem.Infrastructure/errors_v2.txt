@@ -1,0 +1,1 @@
+   1:7>C:\Users\Kuriy\Desktop\Бази_Даних_Курсова\backend\WarehouseSystem\WarehouseSystem.Infrastructure\Services\DataInitializationService.cs(793,118): error CS0103: The name 'date' does not exist in the current context [C:\Users\Kuriy\Desktop\Бази_Даних_Курсова\backend\WarehouseSystem\WarehouseSystem.Infrastructure\WarehouseSystem.Infrastructure.csproj]

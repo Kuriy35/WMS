@@ -1,0 +1,1 @@
+Try { $res = Invoke-RestMethod 'http://localhost:5000/api/admin/load-initial-data' -Method Get; $res | ConvertTo-Json -Depth 5 } Catch { $stream = $_.Exception.Response.GetResponseStream(); $reader = New-Object System.IO.StreamReader($stream); $reader.ReadToEnd() }

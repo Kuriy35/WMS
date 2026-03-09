@@ -1,0 +1,225 @@
+﻿The files belonging to this database system will be owned by user "postgres".
+docker : sh: locale: not found
+At line:1 char:1
++ docker logs wms_postgres 2>&
+1 | Out-File -Encoding UTF8 "c
+:\Users\Kur ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~
+    + CategoryInfo          : 
+    NotSpecified: (sh: local  
+  e: not found:String) [],    
+ RemoteException
+    + FullyQualifiedErrorId : 
+    NativeCommandError
+ 
+2026-03-04 00:28:59.714 UTC [3
+5] WARNING:  no usable system 
+locales were found
+initdb: warning: enabling "tru
+st" authentication for local c
+onnections
+initdb: hint: You can change t
+his by editing pg_hba.conf or 
+using the option -A, or --auth
+-local and --auth-host, the ne
+xt time you run initdb.
+This user must also own the server process.
+
+The database cluster will be initialized with locale "en_US.utf8".
+The default database encoding has accordingly been set to "UTF8".
+The default text search configuration will be set to "english".
+
+Data page checksums are disabled.
+
+fixing permissions on existing directory /var/lib/postgresql/data ... ok
+creating subdirectories ... ok
+selecting dynamic shared memory implementation ... posix
+selecting default max_connections ... 100
+selecting default shared_buffers ... 128MB
+selecting default time zone ... UTC
+creating configuration files ... ok
+running bootstrap script ... ok
+performing post-bootstrap initialization ... ok
+syncing data to disk ... ok
+
+
+Success. You can now start the database server using:
+
+    pg_ctl -D /var/lib/postgresql/data -l logfile start
+
+waiting for server to start....2026-03-04 00:29:00.874 UTC [41] LOG:  starting PostgreSQL 15.17 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit
+2026-03-04 00:29:00.876 UTC [41] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-03-04 00:29:00.893 UTC [44] LOG:  database system was shut down at 2026-03-04 00:29:00 UTC
+2026-03-04 00:29:00.898 UTC [41] LOG:  database system is ready to accept connections
+ done
+server started
+CREATE DATABASE
+
+
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/01_schema.sql
+CREATE TYPE
+CREATE TYPE
+CREATE TYPE
+CREATE TYPE
+CREATE TYPE
+CREATE TYPE
+CREATE TYPE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+
+
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/02_views.sql
+CREATE VIEW
+CREATE VIEW
+
+
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/03_triggers.sql
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+CREATE TRIGGER
+
+
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/04_procedures.sql
+CREATE FUNCTION
+CREATE FUNCTION
+CREATE FUNCTION
+
+
+/usr/local/bin/docker-entrypoint.sh: running /docker-entrypoint-initdb.d/05_seed.sql
+SET
+SET
+INSERT 0 3
+INSERT 0 3
+INSERT 0 3
+INSERT 0 6
+INSERT 0 4
+INSERT 0 5
+INSERT 0 5
+INSERT 0 15
+INSERT 0 5
+INSERT 0 10
+SELECT 1
+SELECT 1
+SELECT 1
+INSERT 0 1
+2026-03-04 00:29:01.477 UTC [62] ERROR:  column reference "id" is ambiguous at character 281
+2026-03-04 00:29:01.477 UTC [62] STATEMENT:  INSERT INTO document_detail (document_id, batch_id, cell_src_id, cell_dst_id, quantity, price_per_unit)
+	VALUES
+	    ((SELECT MAX(id) FROM document),
+	     (SELECT id FROM batch WHERE product_id = (SELECT id FROM product WHERE sku='EL-TV-001') LIMIT 1),
+	     NULL,
+	     (SELECT id FROM storage_cell sc JOIN warehouse w ON w.id=sc.warehouse_id WHERE w.name='╨б╨║╨╗╨░╨┤ тДЦ1 тАФ ╨ж╨╡╨╜╤В╤А╨░╨╗╤М╨╜╨╕╨╣' AND sc.name='A-01'),
+	     20, 12500.00),
+	
+	    ((SELECT MAX(id) FROM document),
+	     (SELECT id FROM batch WHERE product_id = (SELECT id FROM product WHERE sku='EL-NB-002') LIMIT 1),
+	     NULL,
+	     (SELECT id FROM storage_cell sc JOIN warehouse w ON w.id=sc.warehouse_id WHERE w.name='╨б╨║╨╗╨░╨┤ тДЦ1 тАФ ╨ж╨╡╨╜╤В╤А╨░╨╗╤М╨╜╨╕╨╣' AND sc.name='A-01'),
+	     15, 22000.00);
+psql:/docker-entrypoint-initdb
+.d/05_seed.sql:258: ERROR:  co
+lumn reference "id" is ambiguo
+us
+LINE 6:      (SELECT id FROM s
+torage_cell sc JOIN warehouse 
+w ON w.i...
+                     ^
+2026-03-04 00:29:05.197 UTC [1
+] LOG:  starting PostgreSQL 15
+.17 on x86_64-pc-linux-musl, c
+ompiled by gcc (Alpine 15.2.0)
+ 15.2.0, 64-bit
+2026-03-04 00:29:05.197 UTC [1
+] LOG:  listening on IPv4 addr
+ess "0.0.0.0", port 5432
+2026-03-04 00:29:05.197 UTC [1
+] LOG:  listening on IPv6 addr
+ess "::", port 5432
+2026-03-04 00:29:05.236 UTC [1
+] LOG:  listening on Unix sock
+et "/var/run/postgresql/.s.PGS
+QL.5432"
+2026-03-04 00:29:05.322 UTC [2
+9] LOG:  database system was i
+nterrupted; last known up at 2
+026-03-04 00:29:00 UTC
+2026-03-04 00:29:05.734 UTC [2
+9] LOG:  database system was n
+ot properly shut down; automat
+ic recovery in progress
+2026-03-04 00:29:05.736 UTC [2
+9] LOG:  redo starts at 0/1509
+928
+2026-03-04 00:29:05.749 UTC [2
+9] LOG:  invalid record length
+ at 0/19B1750: wanted 24, got 
+0
+2026-03-04 00:29:05.749 UTC [2
+9] LOG:  redo done at 0/19B172
+8 system usage: CPU: user: 0.0
+0 s, system: 0.00 s, elapsed: 
+0.01 s
+2026-03-04 00:29:05.758 UTC [2
+7] LOG:  checkpoint starting: 
+end-of-recovery immediate wait
+2026-03-04 00:29:05.899 UTC [2
+7] LOG:  checkpoint complete: 
+wrote 1043 buffers (6.4%); 0 W
+AL file(s) added, 0 removed, 0
+ recycled; write=0.011 s, sync
+=0.122 s, total=0.143 s; sync 
+files=370, longest=0.059 s, av
+erage=0.001 s; distance=4767 k
+B, estimate=4767 kB
+2026-03-04 00:29:05.901 UTC [1
+] LOG:  database system is rea
+dy to accept connections
+2026-03-04 00:30:05.922 UTC [1
+18] LOG:  autovacuum: dropping
+ orphan temp table "wms_db.pg_
+temp_3.seed_admin"
+2026-03-04 00:30:05.929 UTC [1
+18] LOG:  autovacuum: dropping
+ orphan temp table "wms_db.pg_
+temp_3.seed_store"
+2026-03-04 00:30:05.931 UTC [1
+18] LOG:  autovacuum: dropping
+ orphan temp table "wms_db.pg_
+temp_3.seed_acnt"
+
+PostgreSQL Database directory appears to contain a database; Skipping initialization
+

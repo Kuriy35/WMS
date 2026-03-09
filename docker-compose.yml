@@ -1,0 +1,26 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: wms_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: wms_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5433:5432"
+    volumes:
+      - wms_pgdata:/var/lib/postgresql/data
+      - ./database/01_schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./database/02_views.sql:/docker-entrypoint-initdb.d/02_views.sql
+      - ./database/03_triggers.sql:/docker-entrypoint-initdb.d/03_triggers.sql
+      - ./database/04_procedures.sql:/docker-entrypoint-initdb.d/04_procedures.sql
+      - ./database/05_seed.sql:/docker-entrypoint-initdb.d/05_seed.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d wms_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  wms_pgdata:

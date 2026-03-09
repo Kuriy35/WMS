@@ -1,0 +1,17 @@
+# DotNet environment
+.env
+bin/
+obj/
+*.user
+*.suo
+*.log
+error_trace.txt
+build_log.txt
+out.txt
+*.csx
+.cursor/
+.vscode/
+frontend/warehouse-client/dist/
+frontend/warehouse-client/node_modules/
+backend/WarehouseSystem/*/bin/
+backend/WarehouseSystem/*/obj/
