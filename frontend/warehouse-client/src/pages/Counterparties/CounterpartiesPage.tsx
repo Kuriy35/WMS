@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { useCounterparties, useCreateCounterparty, useDeleteCounterparty } from '../../hooks/queries';
+import { useCounterparties, useCreateCounterparty, useDeleteCounterparty, useUpdateCounterparty } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
   Trash2, Plus, Search, Filter, X, 
   Users, User, Phone, Mail, MapPin, 
-  Building2, Briefcase, Edit, Trash, Check, Info
+  Building2, Briefcase, Pencil, Trash, Check, Info
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
+import { extractError } from '../../utils/formatters';
 
 export default function CounterpartiesPage() {
   const [search, setSearch] = useState('');
@@ -16,6 +17,7 @@ export default function CounterpartiesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10); // Standardized density: 10
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [editingCounterparty, setEditingCounterparty] = useState<any>(null);
   const [filterType, setFilterType] = useState<string>('');
 
   const { data, isFetching } = useCounterparties(page, pageSize, filterType || undefined, debouncedSearch);
@@ -28,6 +30,7 @@ export default function CounterpartiesPage() {
   }, [debouncedSearch, filterType]);
 
   const createCounterparty = useCreateCounterparty();
+  const updateCounterparty = useUpdateCounterparty();
   const deleteCounterparty = useDeleteCounterparty();
 
   const [form, setForm] = useState({ name: '', type: 'supplier', contactPerson: '', phone: '', email: '', address: '' });
@@ -35,51 +38,73 @@ export default function CounterpartiesPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await createCounterparty.mutateAsync({
-        ...form,
-        contactPerson: form.contactPerson || null,
-        phone: form.phone || null,
-        email: form.email || null,
-        address: form.address || null,
-      });
+      if (editingCounterparty) {
+        await updateCounterparty.mutateAsync({
+          id: editingCounterparty.id,
+          data: form
+        });
+        toast.success('Дані контрагента оновлено.');
+      } else {
+        await createCounterparty.mutateAsync({
+          ...form,
+          contactPerson: form.contactPerson || null,
+          phone: form.phone || null,
+          email: form.email || null,
+          address: form.address || null,
+        });
+        toast.success('Контрагента зареєстровано.');
+      }
       setForm({ name: '', type: 'supplier', contactPerson: '', phone: '', email: '', address: '' });
+      setEditingCounterparty(null);
       setIsCreateModalOpen(false);
-      toast.success('Бізнес-суб\'єкт синхронізовано.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не вдалося синхронізувати партнера.');
+      toast.error(extractError(err, 'Не вдалося зберегти дані.'));
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Виконати припинення запису про це партнерство? Відновлення даних буде неможливим.')) return;
+    if (!confirm('Видалити цей запис?')) return;
     try {
       await deleteCounterparty.mutateAsync(id);
-      toast.success('Операційний запис припинено.');
+      toast.success('Запис видалено.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не вдалося припинити запис.');
+      toast.error(extractError(err, 'Не вдалося видалити запис.'));
     }
+  };
+
+  const openEdit = (p: any) => {
+    setEditingCounterparty(p);
+    setForm({
+      name: p.name,
+      type: p.type,
+      contactPerson: p.contactPerson || '',
+      phone: p.phone || '',
+      email: p.email || '',
+      address: p.address || ''
+    });
+    setIsCreateModalOpen(true);
   };
 
   return (
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Довідник стратегічних партнерів</h1>
+          <h1 className="page-title" style={{ color: '#1e293b' }}>Список контрагентів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Управління <strong>{totalCount} високовартісними торговими суб'єктами</strong> у глобальному ланцюгу поставок.
+            Керування списком постачальників та отримувачів товарів.
           </p>
         </div>
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <button className="btn btn-primary" onClick={() => setIsCreateModalOpen(true)}>
-            <Plus size={18} /> Зареєструвати партнера
+          <button className="btn btn-primary" onClick={() => { setEditingCounterparty(null); setForm({ name: '', type: 'supplier', contactPerson: '', phone: '', email: '', address: '' }); setIsCreateModalOpen(true); }}>
+            <Plus size={18} /> Додати контрагента
           </button>
         </div>
       </div>
 
       <div className="filter-bar" style={{ marginBottom: '2.5rem', border: '1px solid #e2e8f0' }}>
          <div style={{ flex: 1, minWidth: '250px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Інтелектуальний пошук</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Пошук контрагентів</label>
             <div style={{ position: 'relative' }}>
               <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input 
@@ -92,7 +117,7 @@ export default function CounterpartiesPage() {
             </div>
          </div>
          <div style={{ flexShrink: 0, width: '250px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Класифікація суб'єкта</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Тип партнерства</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterType} onChange={e => setFilterType(e.target.value)}>
                <option value="">Весь довідник</option>
                <option value="supplier">Постачальник</option>
@@ -126,10 +151,10 @@ export default function CounterpartiesPage() {
               <table className="table-premium">
                 <thead>
                   <tr>
-                    <th>Бізнес-суб'єкт</th>
-                    <th>Метрики взаємодії</th>
-                    <th>Таксономія</th>
-                    <th>Операційна адреса</th>
+                    <th>Назва</th>
+                    <th>Контакти</th>
+                    <th>Тип партнерства</th>
+                    <th>Адреса</th>
                     <th style={{ textAlign: 'right' }}>Дії</th>
                   </tr>
                 </thead>
@@ -181,6 +206,9 @@ export default function CounterpartiesPage() {
                       </td>
                       <td>
                           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                            <button className="btn btn-ghost" onClick={() => openEdit(p)} style={{ color: '#64748b' }}>
+                                <Pencil size={16} />
+                            </button>
                             <button className="btn btn-ghost" onClick={() => handleDelete(p.id)} disabled={deleteCounterparty.isPending} style={{ color: '#dc2626' }}>
                                 <Trash size={16} />
                             </button>
@@ -207,22 +235,22 @@ export default function CounterpartiesPage() {
       {isCreateModalOpen && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(8px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="card" style={{ width: '100%', maxWidth: '600px', padding: '2.5rem', background: '#fff', border: '1px solid #e2e8f0', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.15)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
+             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
                <div>
-                  <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>Реєстрація партнера</h2>
-                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Зареєструвати новий стратегічний суб'єкт у базі даних.</p>
+                  <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>{editingCounterparty ? 'Редагування контрагента' : 'Реєстрація контрагента'}</h2>
+                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>{editingCounterparty ? 'Оновіть дані діючого партнера.' : 'Внесіть дані нового контрагента до системи.'}</p>
                </div>
-               <button onClick={() => setIsCreateModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8' }}><X size={24} /></button>
+               <button onClick={() => { setIsCreateModalOpen(false); setEditingCounterparty(null); }} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8' }}><X size={24} /></button>
             </div>
             
             <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
               <div style={{ gridColumn: 'span 2' }}>
-                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Зареєстрований бізнес-суб'єкт</label>
+                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Назва контрагента</label>
                 <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} placeholder="напр. ТОВ Енерджи Динамікс" />
               </div>
               
               <div>
-                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Таксономія</label>
+                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Тип партнерства</label>
                 <select className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.type} onChange={e => setForm(f => ({...f, type: e.target.value}))}>
                    <option value="supplier">Постачальник</option>
                    <option value="customer">Замовник</option>
@@ -251,8 +279,8 @@ export default function CounterpartiesPage() {
               
               <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'flex-end', marginTop: '2rem', gridColumn: 'span 2' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setIsCreateModalOpen(false)}>Скасувати</button>
-                <button className="btn btn-primary" type="submit" style={{ padding: '0 2rem' }} disabled={createCounterparty.isPending}>
-                  {createCounterparty.isPending ? 'Поширення...' : 'Виконати реєстрацію'}
+                <button className="btn btn-primary" type="submit" style={{ padding: '0 2rem' }} disabled={createCounterparty.isPending || updateCounterparty.isPending}>
+                  {createCounterparty.isPending || updateCounterparty.isPending ? 'Збереження...' : (editingCounterparty ? 'Зберегти зміни' : 'Зареєструвати')}
                 </button>
               </div>
             </form>

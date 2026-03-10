@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
+using System.Data;
 using WarehouseSystem.Application.DTOs.Common;
 using WarehouseSystem.Application.DTOs.Documents;
 using WarehouseSystem.Application.Interfaces;
@@ -60,12 +61,16 @@ public class DocumentService(AppDbContext db) : IDocumentService
                 Src = d.WarehouseSrc != null ? d.WarehouseSrc.Name : null,
                 Dst = d.WarehouseDst != null ? d.WarehouseDst.Name : null,
                 Cp  = d.Counterparty != null ? d.Counterparty.Name : null,
-                User = d.User.FullName })
+                User = d.User.FullName,
+                HasShortage = d.Status == DocumentStatus.Draft && d.Details.Any(dd => 
+                    dd.CellSrcId != null && 
+                    db.Stocks.Where(s => s.BatchId == dd.BatchId && s.CellId == dd.CellSrcId).Sum(s => s.Quantity) < dd.Quantity)
+            })
             .ToListAsync();
 
         var summaries = items.Select(d => new DocumentSummary(
                 d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(),
-                d.DateCreated, d.ClosedAt, d.Src, d.Dst, d.Cp, d.User))
+                d.DateCreated, d.ClosedAt, d.Src, d.Dst, d.Cp, d.User, d.HasShortage))
             .ToList();
 
         return new PagedResponse<DocumentSummary>(summaries, total, page, pageSize);
@@ -87,7 +92,36 @@ public class DocumentService(AppDbContext db) : IDocumentService
             .FirstOrDefaultAsync(d => d.Id == id)
             ?? throw new KeyNotFoundException($"Document {id} not found.");
 
-        return MapDetail(d);
+        var detailsDtoList = new List<DocumentDetailDto>();
+        foreach (var dd in d.Details)
+        {
+            decimal available = 0;
+            if (dd.CellSrcId.HasValue && d.Status == DocumentStatus.Draft)
+            {
+                available = await db.Stocks
+                    .AsNoTracking()
+                    .Where(s => s.BatchId == dd.BatchId && s.CellId == dd.CellSrcId.Value)
+                    .Select(s => s.Quantity)
+                    .FirstOrDefaultAsync();
+            }
+            
+            detailsDtoList.Add(new DocumentDetailDto(
+                dd.Id, dd.BatchId, dd.Batch.Product.Name, dd.Batch.Product.Sku, dd.Batch.Product.Unit.ToString(),
+                dd.CellSrcId, dd.CellSrc?.Name, dd.CellDstId, dd.CellDst?.Name,
+                dd.Quantity, dd.PricePerUnit, available));
+        }
+
+        var totalAmount = d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit);
+        
+        return new DocumentDetailResponse(
+            d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(),
+            d.DateCreated, d.ClosedAt,
+            d.WarehouseSrcId, d.WarehouseSrc?.Name,
+            d.WarehouseDstId, d.WarehouseDst?.Name,
+            d.CounterpartyId, d.Counterparty?.Name,
+            d.UserId, d.User.FullName, d.Notes,
+            totalAmount,
+            detailsDtoList);
     }
 
     public async Task<int> CreateAsync(CreateDocumentRequest request, int userId)
@@ -177,19 +211,24 @@ public class DocumentService(AppDbContext db) : IDocumentService
 
         var jsonParam = new NpgsqlParameter("p6", NpgsqlDbType.Jsonb) { Value = detailsJson };
 
-        var result = await db.Database
-            .SqlQueryRaw<int>(
-                "SELECT sp_create_document(@p0::document_type, @p1, @p2, @p3, @p4, @p5, @p6) AS \"Value\"",
-                type,
-                (object?)request.WarehouseSrcId ?? DBNull.Value,
-                (object?)request.WarehouseDstId ?? DBNull.Value,
-                (object?)request.CounterpartyId ?? DBNull.Value,
-                userId,
-                (object?)request.Notes ?? DBNull.Value,
-                jsonParam)
-            .FirstAsync();
+        using var conn = db.Database.GetDbConnection();
+        if (conn.State != ConnectionState.Open) await conn.OpenAsync();
+        
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT sp_create_document(@p0::document_type, @p1, @p2, @p3, @p4, @p5, @p6)";
+        
+        var p0 = cmd.CreateParameter(); p0.ParameterName = "p0"; p0.Value = type; cmd.Parameters.Add(p0);
+        var p1 = cmd.CreateParameter(); p1.ParameterName = "p1"; p1.Value = (object?)request.WarehouseSrcId ?? DBNull.Value; cmd.Parameters.Add(p1);
+        var p2 = cmd.CreateParameter(); p2.ParameterName = "p2"; p2.Value = (object?)request.WarehouseDstId ?? DBNull.Value; cmd.Parameters.Add(p2);
+        var p3 = cmd.CreateParameter(); p3.ParameterName = "p3"; p3.Value = (object?)request.CounterpartyId ?? DBNull.Value; cmd.Parameters.Add(p3);
+        var p4 = cmd.CreateParameter(); p4.ParameterName = "p4"; p4.Value = userId; cmd.Parameters.Add(p4);
+        var p5 = cmd.CreateParameter(); p5.ParameterName = "p5"; p5.Value = (object?)request.Notes ?? DBNull.Value; cmd.Parameters.Add(p5);
+        
+        var p6 = new NpgsqlParameter("p6", NpgsqlDbType.Jsonb) { Value = detailsJson };
+        cmd.Parameters.Add(p6);
 
-        return result;
+        var scalarResult = await cmd.ExecuteScalarAsync();
+        return Convert.ToInt32(scalarResult);
     }
 
     public async Task UpdateAsync(int id, UpdateDocumentRequest request, int currentUserId)
@@ -219,6 +258,23 @@ public class DocumentService(AppDbContext db) : IDocumentService
         // Type-specific pre-completion validation
         ValidateForCompletion(doc);
 
+        // Stock shortage check before completion to avoid trigger exceptions where possible
+        if (doc.Type != DocumentType.Inbound)
+        {
+            foreach (var det in doc.Details)
+            {
+                if (det.CellSrcId == null) continue;
+                var available = await db.Stocks
+                    .Where(s => s.BatchId == det.BatchId && s.CellId == det.CellSrcId)
+                    .SumAsync(s => s.Quantity);
+                
+                if (available < det.Quantity)
+                {
+                    throw new InvalidOperationException($"Недостатньо товару '{det.BatchId}' у комірці '{det.CellSrcId}' (Потрібно: {det.Quantity}, Доступно: {available}). Операцію відхилено.");
+                }
+            }
+        }
+
         doc.Status = DocumentStatus.Completed;
         await db.SaveChangesAsync();
         // trg_update_stock fires here via BEFORE UPDATE trigger - mutates stock atomically
@@ -230,8 +286,8 @@ public class DocumentService(AppDbContext db) : IDocumentService
         var doc = await db.Documents.FirstOrDefaultAsync(d => d.Id == id)
             ?? throw new KeyNotFoundException($"Document {id} not found.");
 
-        if (doc.Status != DocumentStatus.Completed)
-            throw new InvalidOperationException("Only completed documents can be cancelled.");
+        if (doc.Status != DocumentStatus.Completed && doc.Status != DocumentStatus.Draft)
+            throw new InvalidOperationException("Only completed or draft documents can be cancelled.");
 
         doc.Status = DocumentStatus.Cancelled;
         await db.SaveChangesAsync();
@@ -320,8 +376,18 @@ public class DocumentService(AppDbContext db) : IDocumentService
             case DocumentType.WriteOff:
                 if (!doc.WarehouseSrcId.HasValue)
                     throw new InvalidOperationException("Write-off document requires a source warehouse.");
+                if (doc.WarehouseDstId.HasValue)
+                    throw new InvalidOperationException("Write-off document cannot have a destination warehouse.");
+                if (doc.CounterpartyId.HasValue)
+                    throw new InvalidOperationException("Write-off document cannot have a counterparty.");
+                
                 if (string.IsNullOrWhiteSpace(doc.Notes))
                     throw new InvalidOperationException("Write-off document requires a reason in the Notes field.");
+
+                var validPrefixes = new[] { "EXP:", "DMG:", "INV:", "DEF:" };
+                if (!validPrefixes.Any(p => doc.Notes.StartsWith(p)))
+                    throw new InvalidOperationException("Write-off reason code in Notes is invalid or missing.");
+
                 if (doc.Details.Any(d => !d.CellSrcId.HasValue))
                     throw new InvalidOperationException("One or more lines in the Write-off document are missing a source cell.");
                 break;
@@ -337,21 +403,4 @@ public class DocumentService(AppDbContext db) : IDocumentService
         return doc;
     }
 
-    private static DocumentDetailResponse MapDetail(Document d)
-    {
-        var totalAmount = d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit);
-        
-        return new DocumentDetailResponse(
-            d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(),
-            d.DateCreated, d.ClosedAt,
-            d.WarehouseSrcId, d.WarehouseSrc?.Name,
-            d.WarehouseDstId, d.WarehouseDst?.Name,
-            d.CounterpartyId, d.Counterparty?.Name,
-            d.UserId, d.User.FullName, d.Notes,
-            totalAmount,
-            d.Details.Select(dd => new DocumentDetailDto(
-                dd.Id, dd.BatchId, dd.Batch.Product.Name, dd.Batch.Product.Sku, dd.Batch.Product.Unit.ToString(),
-                dd.CellSrcId, dd.CellSrc?.Name, dd.CellDstId, dd.CellDst?.Name,
-                dd.Quantity, dd.PricePerUnit)));
-    }
 }

@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
-import { useInventories, useStartInventory, useWarehouses } from '../../hooks/queries';
+import { useInventories, useStartInventory, useWarehouses, useStock } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
+import { extractError } from '../../utils/formatters';
 import { 
   Plus, Search, ClipboardCheck, 
   ArrowRight, Calendar, User, Warehouse as WarehouseIcon,
@@ -41,6 +42,26 @@ export default function InventoryPage() {
 
   const [newWarehouseId, setNewWarehouseId] = useState('');
   const [newNotes, setNewNotes] = useState('');
+  const [selectionMode, setSelectionMode] = useState<'full' | 'selective'>('full');
+  const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
+  const [productSearch, setProductSearch] = useState('');
+  const [productPage, setProductPage] = useState(1);
+
+  // Fetch products in selected warehouse for selective mode
+  const { data: stockData, isFetching: isStockFetching } = useStock(
+    newWarehouseId ? Number(newWarehouseId) : undefined,
+    undefined,
+    undefined,
+    productPage,
+    10, // Smaller page size for selection list
+    productSearch
+  );
+  const availableProducts = stockData?.items || [];
+  const totalStockCount = stockData?.totalCount || 0;
+
+  useEffect(() => {
+    setProductPage(1);
+  }, [productSearch, newWarehouseId]);
 
   useEffect(() => {
      setPage(1);
@@ -48,7 +69,11 @@ export default function InventoryPage() {
 
   const handleStart = async () => {
     if (!newWarehouseId) {
-       toast.error('Node selection required.');
+       toast.error('Виберіть склад.');
+       return;
+    }
+    if (selectionMode === 'selective' && selectedProductIds.length === 0) {
+       toast.error('Виберіть хоча б один товар для перевірки.');
        return;
     }
     try {
@@ -56,13 +81,20 @@ export default function InventoryPage() {
         warehouseId: Number(newWarehouseId),
         notes: newNotes,
         cellIds: [],
-        categoryIds: []
+        categoryIds: [],
+        productIds: selectionMode === 'selective' ? selectedProductIds : null
       });
-      toast.success('Послідовність аудиту інвентаризації активована.');
+      toast.success('Перевірку розпочато.');
       navigate(`/inventories/${result.id || result.data?.id}`);
     } catch (err: any) {
-      toast.error(err?.response?.data || 'Не вдалося ініціювати аудит.');
+      toast.error(extractError(err, 'Не вдалося почати перевірку.'));
     }
+  };
+
+  const toggleProductSelection = (id: number) => {
+    setSelectedProductIds(prev => 
+      prev.includes(id) ? prev.filter(pid => pid !== id) : [...prev, id]
+    );
   };
 
   const getStatusClass = (s: string) => {
@@ -95,8 +127,8 @@ export default function InventoryPage() {
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Інтелект звірки</h1>
-          <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>Автоматизована синхронізація та фізична верифікація логістичних активів.</p>
+          <h1 className="page-title" style={{ color: '#1e293b' }}>Інвентаризація</h1>
+          <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>Проведення планових перевірок залишків на складах.</p>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem' }}>
         </div>
@@ -104,12 +136,12 @@ export default function InventoryPage() {
 
       <div className="filter-bar" style={{ marginBottom: '2.5rem', border: '1px solid #e2e8f0' }}>
          <div style={{ flex: 1, minWidth: '250px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Пошук звірки</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Пошук</label>
             <div style={{ position: 'relative' }}>
               <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input 
                 className="filter-input" 
-                placeholder="ID аудиту, ім'я аудитора або вузол..." 
+                placeholder="Номер перевірки або склад..." 
                 style={{ paddingLeft: '32px', border: '1px solid #e2e8f0' }}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -117,14 +149,14 @@ export default function InventoryPage() {
             </div>
          </div>
          <div style={{ flexShrink: 0, width: '220px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Вузол розгортання</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Склад</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={warehouseId} onChange={e => setWarehouseId(e.target.value)}>
-              <option value="">Глобальна мережа</option>
+              <option value="">Усі склади</option>
               {warehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Операційний статус</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Статус</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={status} onChange={e => setStatus(e.target.value)}>
               <option value="">Повний життєвий цикл</option>
               <option value="in_progress">Активна звірка</option>
@@ -150,25 +182,143 @@ export default function InventoryPage() {
               <Plus size={28} />
            </div>
            <div>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Ініціювати послідовність звірки</h3>
-              <p style={{ fontSize: '0.875rem', color: '#64748b', margin: '0.25rem 0 0 0' }}>Виконати фіксацію фізичного стану для конкретного логістичного вузла.</p>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Почати перевірку</h3>
+              <p style={{ fontSize: '0.875rem', color: '#64748b', margin: '0.25rem 0 0 0' }}>Розпочати нову перевірку залишків для вибраного складу.</p>
            </div>
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1fr) 2fr auto', gap: '2rem', alignItems: 'flex-end' }}>
-           <div>
-            <label className="form-label" style={{ color: '#64748b' }}>Цільовий вузол</label>
-            <select className="filter-input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={newWarehouseId} onChange={e => setNewWarehouseId(e.target.value)}>
-              <option value="">Виберіть операційний хаб...</option>
-              {warehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
-            </select>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'minmax(250px, 1fr) 2fr', gap: '2rem' }}>
+            <div>
+              <label className="form-label" style={{ color: '#64748b' }}>Склад</label>
+              <select className="filter-input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={newWarehouseId} onChange={e => { setNewWarehouseId(e.target.value); setSelectedProductIds([]); }}>
+                <option value="">Виберіть склад</option>
+                {warehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="form-label" style={{ color: '#64748b' }}>Технічні примітки</label>
+              <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} placeholder="Примітки до перевірки..." value={newNotes} onChange={e => setNewNotes(e.target.value)} />
+            </div>
           </div>
-          <div>
-            <label className="form-label" style={{ color: '#64748b' }}>Технічні примітки</label>
-            <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} placeholder="Операційні параметри або інструкції для аудитора..." value={newNotes} onChange={e => setNewNotes(e.target.value)} />
+
+          {newWarehouseId && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', padding: '1.5rem', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0' }}>
+              <div>
+                <label className="form-label" style={{ fontWeight: 700, marginBottom: '1rem', display: 'block' }}>Режим перевірки</label>
+                <div style={{ display: 'flex', gap: '1.5rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', padding: '0.75rem 1.25rem', background: selectionMode === 'full' ? '#fff' : 'transparent', borderRadius: '8px', border: '1px solid', borderColor: selectionMode === 'full' ? '#2563eb' : '#e2e8f0', boxShadow: selectionMode === 'full' ? '0 4px 6px -1px rgba(37, 99, 235, 0.1)' : 'none' }}>
+                    <input type="radio" checked={selectionMode === 'full'} onChange={() => setSelectionMode('full')} style={{ cursor: 'pointer' }} />
+                    <span style={{ fontWeight: 600, color: selectionMode === 'full' ? '#2563eb' : '#475569' }}>Повна інвентаризація</span>
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', padding: '0.75rem 1.25rem', background: selectionMode === 'selective' ? '#fff' : 'transparent', borderRadius: '8px', border: '1px solid', borderColor: selectionMode === 'selective' ? '#2563eb' : '#e2e8f0', boxShadow: selectionMode === 'selective' ? '0 4px 6px -1px rgba(37, 99, 235, 0.1)' : 'none' }}>
+                    <input type="radio" checked={selectionMode === 'selective'} onChange={() => setSelectionMode('selective')} style={{ cursor: 'pointer' }} />
+                    <span style={{ fontWeight: 600, color: selectionMode === 'selective' ? '#2563eb' : '#475569' }}>Вибіркова перевірка</span>
+                  </label>
+                </div>
+              </div>
+
+              {selectionMode === 'selective' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ position: 'relative' }}>
+                    <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
+                    <input 
+                      className="input" 
+                      placeholder="Пошук товарів на складі..." 
+                      style={{ paddingLeft: '40px', background: '#fff' }}
+                      value={productSearch}
+                      onChange={e => setProductSearch(e.target.value)}
+                    />
+                  </div>
+                  
+                  <div style={{ 
+                    border: '1px solid #e2e8f0', 
+                    borderRadius: '8px', 
+                    background: '#fff',
+                    minHeight: '400px', // Fixed min-height to prevent jumping
+                    display: 'flex',
+                    flexDirection: 'column'
+                  }}>
+                    <div style={{ flex: 1, maxHeight: '400px', overflowY: 'auto' }}>
+                      {isStockFetching && availableProducts.length === 0 ? (
+                        <div style={{ padding: '2rem', textAlign: 'center', color: '#64748b' }}>Завантаження товарів...</div>
+                      ) : availableProducts.length > 0 ? (
+                        <table className="table-premium" style={{ marginBottom: 0 }}>
+                          <thead style={{ position: 'sticky', top: 0, zIndex: 5, background: '#f8fafc' }}>
+                            <tr>
+                              <th style={{ width: '40px' }}>
+                                <input 
+                                  type="checkbox" 
+                                  checked={selectedProductIds.length > 0 && availableProducts.every(p => selectedProductIds.includes(p.productId))}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      const newIds = [...selectedProductIds];
+                                      availableProducts.forEach(p => {
+                                        if (!newIds.includes(p.productId)) newIds.push(p.productId);
+                                      });
+                                      setSelectedProductIds(newIds);
+                                    } else {
+                                      const currentBatchIds = availableProducts.map(p => p.productId);
+                                      setSelectedProductIds(selectedProductIds.filter(id => !currentBatchIds.includes(id)));
+                                    }
+                                  }}
+                                />
+                              </th>
+                              <th>Товар</th>
+                              <th>Артикул</th>
+                              <th style={{ textAlign: 'right' }}>Залишок</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {availableProducts.map((p: any) => (
+                              <tr key={p.productId} onClick={() => toggleProductSelection(p.productId)} style={{ cursor: 'pointer' }}>
+                                <td onClick={e => e.stopPropagation()}>
+                                  <input 
+                                    type="checkbox" 
+                                    checked={selectedProductIds.includes(p.productId)} 
+                                    onChange={() => toggleProductSelection(p.productId)}
+                                  />
+                                </td>
+                                <td style={{ fontWeight: 600 }}>{p.productName}</td>
+                                <td><code style={{ fontSize: '0.75rem' }}>{p.sku}</code></td>
+                                <td style={{ textAlign: 'right' }}>{p.totalQty} {p.unit}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      ) : (
+                        <div style={{ padding: '3rem', textAlign: 'center', color: '#94a3b8' }}>
+                          Товарів не знайдено.
+                        </div>
+                      )}
+                    </div>
+                    {totalStockCount > 10 && (
+                      <div style={{ borderTop: '1px solid #e2e8f0' }}>
+                        <TableFooter 
+                          page={productPage} 
+                          pageSize={10} 
+                          totalCount={totalStockCount} 
+                          onPageChange={setProductPage} 
+                          compact // Custom compact prop if supported, or just hide labels manually
+                        />
+                      </div>
+                    )}
+                  </div>
+                  {selectedProductIds.length > 0 && (
+                    <div style={{ fontSize: '0.875rem', color: '#2563eb', fontWeight: 600 }}>
+                      Вибрано товарів: {selectedProductIds.length}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', paddingTop: '1rem', borderTop: '1px solid #f1f5f9' }}>
+            <button className="btn btn-primary" onClick={handleStart} disabled={startInventory.isPending || !newWarehouseId} style={{ height: '48px', padding: '0 3rem', fontSize: '1rem', fontWeight: 700 }}>
+               {startInventory.isPending ? 'Запуск...' : 'Почати перевірку'}
+            </button>
           </div>
-          <button className="btn btn-primary" onClick={handleStart} disabled={startInventory.isPending || !newWarehouseId} style={{ height: '42px', padding: '0 2rem' }}>
-             {startInventory.isPending ? 'Запуск...' : 'Розпочати операцію аудиту'}
-          </button>
         </div>
       </div>
 
@@ -186,10 +336,10 @@ export default function InventoryPage() {
               <table className="table-premium">
                 <thead>
                   <tr>
-                    <th>Вузол складу</th>
-                    <th>Часова мітка початку</th>
-                    <th>Провідний аудитор</th>
-                    <th>Статус звірки</th>
+                    <th>Склад</th>
+                    <th>Дата початку</th>
+                    <th>Ініціатор</th>
+                    <th>Статус</th>
                     <th style={{ textAlign: 'right' }}>Дії</th>
                   </tr>
                 </thead>
@@ -215,7 +365,7 @@ export default function InventoryPage() {
                                     return `${d.getDate().toString().padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
                                   })()}
                                 </div>
-                                <div style={{ color: '#64748b' }}>{format(new Date(i.dateStarted), 'HH:mm')} UTC</div>
+                                <div style={{ color: '#64748b' }}>{format(new Date(i.dateStarted), 'HH:mm')}</div>
                               </>
                             ) : (
                               <span style={{ color: '#94a3b8' }}>—</span>
@@ -250,7 +400,7 @@ export default function InventoryPage() {
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <Package size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-            <div className="empty-state-message" style={{ color: '#94a3b8' }}>Записів про звірку не знайдено для вибраних логістичних вузлів.</div>
+            <div className="empty-state-message" style={{ color: '#94a3b8' }}>Перевірок не знайдено для вибраних фільтрів.</div>
           </div>
         )}
       </div>

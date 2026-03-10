@@ -12,7 +12,7 @@ CREATE TYPE document_type     AS ENUM ('inbound', 'outbound', 'transfer', 'write
 CREATE TYPE document_status   AS ENUM ('draft', 'completed', 'cancelled');
 CREATE TYPE inventory_status  AS ENUM ('in_progress', 'completed', 'cancelled');
 CREATE TYPE action_type       AS ENUM ('INSERT', 'UPDATE', 'DELETE');
-CREATE TYPE product_unit      AS ENUM ('pcs', 'kg', 'l', 'm', 'pack');
+CREATE TYPE product_unit      AS ENUM ('pcs', 'kg', 'l', 'm', 'pack', 'm3');
 
 -- ---------------------------------------------------------------------------
 -- TABLE 1: role

@@ -35,7 +35,8 @@ public class BatchService(AppDbContext db) : IBatchService
                 s.Batch.CreatedAt,
                 s.Quantity,
                 s.CellId,
-                CellName = s.Cell.Name
+                CellName = s.Cell.Name,
+                Unit = s.Batch.Product.Unit.ToString()
             })
             .Where(x => x.Quantity > 0);
 
@@ -47,7 +48,7 @@ public class BatchService(AppDbContext db) : IBatchService
             var items = data.Select(x => new BatchDto(
                 x.BatchId, x.ProductId, x.ProductName, x.PurchasePrice,
                 x.ManufactureDate, x.ExpiryDate, x.CreatedAt, x.Quantity,
-                x.CellId, x.CellName)).ToList();
+                x.CellId, x.CellName, x.Unit)).ToList();
 
             return new PagedResponse<BatchDto>(items, totalCount, page, pageSize);
         }
@@ -74,7 +75,7 @@ public class BatchService(AppDbContext db) : IBatchService
                     b.Id, b.ProductId, b.Product.Name, b.PurchasePrice, 
                     b.ManufactureDate, b.ExpiryDate, b.CreatedAt, 
                     b.Stocks.Sum(s => s.Quantity),
-                    null, null))
+                    null, null, b.Product.Unit.ToString()))
                 .ToListAsync();
 
             return new PagedResponse<BatchDto>(items, totalCount, page, pageSize);
@@ -85,7 +86,7 @@ public class BatchService(AppDbContext db) : IBatchService
     {
         var b = await db.Batches.Include(b => b.Product).FirstOrDefaultAsync(b => b.Id == id)
             ?? throw new KeyNotFoundException($"Batch {id} not found.");
-        return new BatchDto(b.Id, b.ProductId, b.Product.Name, b.PurchasePrice, b.ManufactureDate, b.ExpiryDate, b.CreatedAt, b.Stocks?.Sum(s => s.Quantity));
+        return new BatchDto(b.Id, b.ProductId, b.Product.Name, b.PurchasePrice, b.ManufactureDate, b.ExpiryDate, b.CreatedAt, b.Stocks?.Sum(s => s.Quantity), null, null, b.Product.Unit.ToString());
     }
 
     public async Task<int> CreateAsync(CreateBatchRequest request)

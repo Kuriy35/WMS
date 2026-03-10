@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { useCategories, useCreateCategory, useDeleteCategory } from '../../hooks/queries';
+import { useCategories, useCreateCategory, useDeleteCategory, useUpdateCategory } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
-  Trash2, Plus, Search, X, Package, 
+  Trash, Plus, Search, X, Package, 
   Layers, CheckCircle2, MoreVertical,
-  Database, Box, FileText, Filter
+  Database, Box, FileText, Filter, Pencil
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
+import { extractError } from '../../utils/formatters';
 
 export default function CategoriesPage() {
   const [search, setSearch] = useState('');
@@ -22,9 +23,11 @@ export default function CategoriesPage() {
   const totalCount = data?.totalCount || 0;
 
   const createCategory = useCreateCategory();
+  const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
 
   const [form, setForm] = useState({ name: '', description: '' });
+  const [editingCategory, setEditingCategory] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   useEffect(() => {
@@ -34,50 +37,62 @@ export default function CategoriesPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
-      await createCategory.mutateAsync(form);
+      if (editingCategory) {
+        await updateCategory.mutateAsync({ id: editingCategory.id, data: form });
+        toast.success('Категорію оновлено.');
+      } else {
+        await createCategory.mutateAsync(form);
+        toast.success('Категорію створено.');
+      }
       setForm({ name: '', description: '' });
+      setEditingCategory(null);
       setIsModalOpen(false);
-      toast.success('Суб\'єкт таксономії синхронізовано.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не вдалося синхронізувати таксономію.');
+      toast.error(extractError(err, 'Не вдалося зберегти категорію.'));
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Виконати припинення роботи цього вузла класифікації? Залежні елементи можуть потребувати перекласифікації.')) return;
+    if (!confirm('Видалити цю категорію?')) return;
     try {
       await deleteCategory.mutateAsync(id);
-      toast.success('Вузол класифікації припинено.');
+      toast.success('Категорію видалено.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не вдалося припинено вузол – виявлено залежності.');
+      toast.error(extractError(err, 'Не вдалося видалити категорію.'));
     }
+  };
+
+  const openEdit = (c: any) => {
+    setEditingCategory(c);
+    setForm({ name: c.name, description: c.description || '' });
+    setIsModalOpen(true);
   };
 
   return (
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Архітектура класифікації</h1>
+          <h1 className="page-title" style={{ color: '#1e293b' }}>Категорії товарів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Управління <strong>{totalCount} логічними таксономіями товарів</strong> у ядрі системи.
+            Всього <strong>{totalCount} категорій</strong>.
           </p>
         </div>
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <button className="btn btn-primary" onClick={() => setIsModalOpen(true)}>
-            <Plus size={18} /> Створити категорію
+          <button className="btn btn-primary" onClick={() => { setEditingCategory(null); setForm({ name: '', description: '' }); setIsModalOpen(true); }}>
+            <Plus size={18} /> Додати категорію
           </button>
         </div>
       </div>
 
       <div className="filter-bar" style={{ marginBottom: '2.5rem', border: '1px solid #e2e8f0' }}>
          <div style={{ flex: 1, minWidth: '300px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Пошук ідентифікатора вузла</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Пошук категорії</label>
             <div style={{ position: 'relative' }}>
               <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input 
                 className="filter-input" 
-                placeholder="Пошук логічних класифікацій..." 
+                placeholder="Введіть назву категорії..." 
                 style={{ paddingLeft: '32px', border: '1px solid #e2e8f0' }}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -111,8 +126,8 @@ export default function CategoriesPage() {
               <table className="table-premium">
                 <thead>
                   <tr>
-                    <th>Назва вузла</th>
-                    <th>Технічні метадані</th>
+                    <th>Назва категорії</th>
+                    <th>Опис</th>
                     <th style={{ textAlign: 'center' }}>Кількість товарів</th>
                     <th style={{ textAlign: 'right' }}>Дії</th>
                   </tr>
@@ -138,12 +153,20 @@ export default function CategoriesPage() {
                         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
                           <button 
                             className="btn btn-ghost"
+                            style={{ color: '#64748b' }}
+                            onClick={() => openEdit(c)}
+                            title="Редагувати"
+                          >
+                            <Pencil size={16} />
+                          </button>
+                          <button 
+                            className="btn btn-ghost"
                             style={{ color: '#dc2626' }}
                             onClick={() => handleDelete(c.id)}
                             disabled={deleteCategory.isPending}
-                            title="Видалити вузол"
+                            title="Видалити"
                           >
-                            <Trash2 size={16} />
+                            <Trash size={16} />
                           </button>
                         </div>
                       </td>
@@ -163,9 +186,9 @@ export default function CategoriesPage() {
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <Layers size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-            <div className="empty-state-message" style={{ color: '#94a3b8' }}>У сховищі не ідентифіковано жодної логістичної таксономії.</div>
+            <div className="empty-state-message" style={{ color: '#94a3b8' }}>Категорій не знайдено.</div>
             <button className="btn btn-primary" onClick={() => setIsModalOpen(true)} style={{ marginTop: '2rem' }}>
-               Ініціювати основну таксономію
+               Додати категорію
             </button>
           </div>
         )}
@@ -176,22 +199,26 @@ export default function CategoriesPage() {
           <div className="card" style={{ width: '100%', maxWidth: '500px', padding: '2.5rem', background: '#fff', border: '1px solid #e2e8f0', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.15)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
                <div>
-                  <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>Створення вузла</h2>
-                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Визначте новий вузол логічної класифікації.</p>
+                  <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>
+                    {editingCategory ? 'Редагування категорії' : 'Створення категорії'}
+                  </h2>
+                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>
+                    {editingCategory ? 'Оновіть параметри існуючої категорії.' : 'Додайте нову категорію товарів.'}
+                  </p>
                </div>
                <button onClick={() => setIsModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8' }}><X size={24} /></button>
             </div>
             
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
               <div>
-                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Призначення вузла</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} placeholder="напр. Критична логістика, Мікросхеми" required value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} />
+                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Назва категорії</label>
+                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} placeholder="напр. Електроніка, Одяг..." required value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} />
               </div>
               <div>
-                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Технічний опис</label>
+                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Опис</label>
                 <textarea 
                   className="input" 
-                  placeholder="Визначте функціональну сферу цього вузла..."
+                  placeholder="Додайте опис категорії..."
                   style={{ minHeight: '140px', resize: 'none', width: '100%', border: '1px solid #e2e8f0', lineHeight: 1.6 }}
                   value={form.description} 
                   onChange={e => setForm(f => ({...f, description: e.target.value}))} 
@@ -199,8 +226,8 @@ export default function CategoriesPage() {
               </div>
               <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setIsModalOpen(false)}>Скасувати</button>
-                <button className="btn btn-primary" type="submit" style={{ padding: '0 2rem' }} disabled={createCategory.isPending}>
-                  {createCategory.isPending ? 'Поширення...' : 'Синхронізувати вузол'}
+                <button className="btn btn-primary" type="submit" style={{ padding: '0 2rem' }} disabled={createCategory.isPending || updateCategory.isPending}>
+                  {createCategory.isPending || updateCategory.isPending ? 'Збереження...' : (editingCategory ? 'Зберегти зміни' : 'Зберегти')}
                 </button>
               </div>
             </form>

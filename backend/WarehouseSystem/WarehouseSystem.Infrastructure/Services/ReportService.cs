@@ -85,7 +85,9 @@ public class ReportService(AppDbContext db) : IReportService
             .Select(d => new DocumentHistoryDto(
                 d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(),
                 d.DateCreated, d.ClosedAt, d.User.FullName,
-                d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit)))
+                d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit),
+                d.Type == Domain.Enums.DocumentType.WriteOff && d.Notes != null && d.Notes.StartsWith("INV:") 
+                    ? "Списання за результатами інвентаризації" : d.Notes))
             .ToListAsync();
 
         return new PagedResponse<DocumentHistoryDto>(items, totalCount, page, pageSize);
@@ -141,6 +143,7 @@ public class ReportService(AppDbContext db) : IReportService
                 b.Id,
                 ProductName = b.Product.Name,
                 b.Product.Sku,
+                Unit = b.Product.Unit.ToString(),
                 ExpiryDate = b.ExpiryDate!.Value,
                 TotalQty = b.Stocks.Sum(s => s.Quantity)
             })
@@ -152,7 +155,7 @@ public class ReportService(AppDbContext db) : IReportService
             .ToListAsync();
 
         var items = rows.Select(x => new ExpiringBatchDto(
-            x.Id, x.ProductName, x.Sku, x.ExpiryDate,
+            x.Id, x.ProductName, x.Sku, x.Unit, x.ExpiryDate,
             x.ExpiryDate.DayNumber - today.DayNumber, x.TotalQty));
 
         return new PagedResponse<ExpiringBatchDto>(items, totalCount, page, pageSize);
@@ -162,7 +165,7 @@ public class ReportService(AppDbContext db) : IReportService
     {
         var res = await GetExpiredBatchesReportAsync();
         return res.Items.Select(b => new ExpiringBatchDto(
-            b.BatchId, b.ProductName, b.Sku, b.ExpiryDate, 0, b.Quantity));
+            b.BatchId, b.ProductName, b.Sku, b.Unit, b.ExpiryDate, 0, b.TotalQty));
     }
 
     public async Task<PagedResponse<ExpiredBatchReportDto>> GetExpiredBatchesReportAsync(int? warehouseId = null, string? search = null, int? categoryId = null, int page = 1, int pageSize = 20)
@@ -188,6 +191,7 @@ public class ReportService(AppDbContext db) : IReportService
                 s.BatchId,
                 s.Batch.Product.Name,
                 s.Batch.Product.Sku,
+                s.Batch.Product.Unit.ToString(),
                 s.Cell.Warehouse.Name,
                 s.Cell.Name,
                 s.Batch.ExpiryDate!.Value,
@@ -216,11 +220,11 @@ public class ReportService(AppDbContext db) : IReportService
     {
         var data = await GetDocumentHistoryAsync(warehouseId, from, to);
         var sb = new StringBuilder();
-        sb.AppendLine("ID;Type;Status;Date Created;Closed At;Created By;Total Value");
+        sb.AppendLine("ID;Type;Status;Date Created;Closed At;Created By;Total Value;Notes");
         foreach (var r in data.Items)
             sb.AppendLine($"{r.Id};{r.Type};{r.Status};{r.DateCreated:yyyy-MM-dd HH:mm};" +
                           $"{r.ClosedAt?.ToString("yyyy-MM-dd HH:mm") ?? ""};\"{Esc(r.CreatedBy)}\";" +
-                          $"{r.TotalValue.ToString(CultureInfo.InvariantCulture)}");
+                          $"{r.TotalValue.ToString(CultureInfo.InvariantCulture)};\"{Esc(r.Notes ?? "")}\"");
         return Bom(sb.ToString());
     }
 
@@ -253,7 +257,7 @@ public class ReportService(AppDbContext db) : IReportService
         var sb = new StringBuilder();
         sb.AppendLine("Batch ID;Product;SKU;Warehouse;Cell;Expiry Date;Quantity");
         foreach (var r in data.Items)
-            sb.AppendLine($"{r.BatchId};\"{Esc(r.ProductName)}\";{r.Sku};\"{Esc(r.WarehouseName)}\";\"{Esc(r.CellName)}\";{r.ExpiryDate:yyyy-MM-dd};{r.Quantity.ToString(CultureInfo.InvariantCulture)}");
+            sb.AppendLine($"{r.BatchId};\"{Esc(r.ProductName)}\";{r.Sku};\"{Esc(r.WarehouseName)}\";\"{Esc(r.CellName)}\";{r.ExpiryDate:yyyy-MM-dd};{r.TotalQty.ToString(CultureInfo.InvariantCulture)}");
         return Bom(sb.ToString());
     }
 

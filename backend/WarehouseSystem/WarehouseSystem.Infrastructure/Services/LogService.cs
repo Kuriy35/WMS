@@ -15,40 +15,67 @@ public class LogService(AppDbContext db) : ILogService
 
         if (filter.UserId.HasValue)
             q = q.Where(l => l.UserId == filter.UserId);
-        if (!string.IsNullOrEmpty(filter.ActionType))
-            q = q.Where(l => l.ActionType.ToString().ToLower() == filter.ActionType.ToLower());
+
+        if (!string.IsNullOrEmpty(filter.ActionType) && Enum.TryParse<WarehouseSystem.Domain.Enums.ActionType>(filter.ActionType, true, out var type))
+            q = q.Where(l => l.ActionType == type);
+
         if (!string.IsNullOrEmpty(filter.TableName))
-            q = q.Where(l => l.TableName.ToLower().Contains(filter.TableName.ToLower()));
+        {
+            var tn = filter.TableName.ToLower();
+            q = q.Where(l => l.TableName.ToLower().Contains(tn));
+        }
+
         if (filter.DateFrom.HasValue)
-            q = q.Where(l => l.ActionTime >= filter.DateFrom);
+        {
+            var df = filter.DateFrom.Value;
+            if (df.Kind == DateTimeKind.Unspecified) df = DateTime.SpecifyKind(df, DateTimeKind.Utc);
+            q = q.Where(l => l.ActionTime >= df);
+        }
         if (filter.DateTo.HasValue)
-            q = q.Where(l => l.ActionTime <= filter.DateTo);
+        {
+            var dt = filter.DateTo.Value;
+            if (dt.Kind == DateTimeKind.Unspecified) dt = DateTime.SpecifyKind(dt, DateTimeKind.Utc);
+            q = q.Where(l => l.ActionTime <= dt);
+        }
         if (!string.IsNullOrEmpty(filter.SearchQuery))
         {
             var search = filter.SearchQuery.ToLower();
-            q = q.Where(l => (l.User != null && l.User.FullName.ToLower().Contains(search))
-                          || (l.Details != null && l.Details.ToLower().Contains(search)));
+            q = q.Where(l => (l.Details != null && l.Details.ToLower().Contains(search))
+                          || (l.IpAddress != null && l.IpAddress.ToLower().Contains(search))
+                          || (l.User != null && l.User.FullName.ToLower().Contains(search)));
         }
 
         var total = await q.CountAsync();
         var page     = filter.Page     < 1 ? 1 : filter.Page;
         var pageSize = filter.PageSize < 1 ? 50 : filter.PageSize;
 
-        var items = await q
+        var rawItems = await q
             .OrderByDescending(l => l.ActionTime)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(l => new LogItemDto(
+            .Select(l => new {
                 l.Id,
                 l.UserId,
-                l.User != null ? l.User.FullName : null,
-                l.ActionType.ToString(),
+                UserFullName = l.User != null ? l.User.FullName : null,
+                l.ActionType,
                 l.TableName,
                 l.RecordId,
                 l.ActionTime,
                 l.IpAddress,
-                l.Details))
+                l.Details
+            })
             .ToListAsync();
+
+        var items = rawItems.Select(l => new LogItemDto(
+            l.Id,
+            l.UserId,
+            l.UserFullName,
+            l.ActionType.ToString(),
+            l.TableName,
+            l.RecordId,
+            l.ActionTime,
+            l.IpAddress,
+            l.Details)).ToList();
 
         return new LogListResponse(items, total, page, pageSize);
     }

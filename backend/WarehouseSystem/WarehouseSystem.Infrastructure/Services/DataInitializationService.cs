@@ -242,6 +242,33 @@ public class DataInitializationService : IDataInitializationService
             throw new Exception($"Demo-Data-Generation-failed:-{ex.Message}", ex);
         }
     }
+    
+    public async Task<object> ClearDatabaseAsync()
+    {
+        try
+        {
+            InitProgress.Start();
+            InitProgress.SetStage("Clearing-Database");
+            
+            // Order matters due to FKs
+            var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "product", "category", "storage_cell", "warehouse", "counterparty" };
+            var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
+            await _context.Database.ExecuteSqlRawAsync(truncateSql);
+            
+            // Clear non-admin users
+            await _context.Database.ExecuteSqlRawAsync("DELETE FROM app_user WHERE username NOT IN ('admin')");
+            
+            InitProgress.Log("[Status]-Database-cleared-successfully-(users-and-roles-preserved).");
+            InitProgress.Complete();
+            
+            return new { success = true, message = "Database cleared (Roles and Users kept)" };
+        }
+        catch (Exception ex)
+        {
+            InitProgress.Fail(ex.Message);
+            throw new Exception($"Clear-DB-failed:-{ex.Message}", ex);
+        }
+    }
 
     private async Task ClearDynamicDataAsync()
     {

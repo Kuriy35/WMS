@@ -11,6 +11,9 @@ using WarehouseSystem.Infrastructure.Data;
 using WarehouseSystem.Infrastructure.Services;
 using WarehouseSystem.Domain.Enums;
 
+// Enable legacy timestamp behavior for Npgsql (crucial for local/unspecified and UTC comparisons)
+AppContext.SetSwitch("Npgsql.EnableLegacyTimestampBehavior", true);
+
 // Load .env file manually into system environment variables if it exists
 var currentDir = Directory.GetCurrentDirectory();
 var envPath = Path.Combine(currentDir, ".env");

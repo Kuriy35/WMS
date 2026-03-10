@@ -151,7 +151,8 @@ CREATE OR REPLACE FUNCTION sp_start_inventory(
     p_user_id       INT,
     p_notes         VARCHAR,
     p_cell_ids      INT[] DEFAULT NULL,
-    p_category_ids  INT[] DEFAULT NULL
+    p_category_ids  INT[] DEFAULT NULL,
+    p_product_ids   INT[] DEFAULT NULL
 )
 RETURNS INT
 LANGUAGE plpgsql
@@ -185,8 +186,9 @@ BEGIN
     -- Filtering logic:
     --   If p_cell_ids     is given → only those cells
     --   If p_category_ids is given → only products in those categories
-    --   Both can be combined (AND logic)
-    --   If neither is given → all stock in the warehouse
+    --   If p_product_ids  is given → only selected products
+    --   Filters are combined (AND logic)
+    --   If none given → all stock in the warehouse
     FOR v_row IN
         SELECT s.batch_id,
                s.cell_id,
@@ -199,6 +201,7 @@ BEGIN
           AND  s.quantity      > 0
           AND  (p_cell_ids     IS NULL OR sc.id         = ANY(p_cell_ids))
           AND  (p_category_ids IS NULL OR p.category_id = ANY(p_category_ids))
+          AND  (p_product_ids  IS NULL OR p.id          = ANY(p_product_ids))
     LOOP
         INSERT INTO inventory_line (
             inventory_id,
@@ -277,7 +280,7 @@ BEGIN
             v_user_id,
             'UPDATE',
             'stock',
-            v_line.batch_id::TEXT || ':' || v_line.cell_id::TEXT,
+            v_line.batch_id::TEXT || '-' || v_line.cell_id::TEXT,
             NOW(),
             jsonb_build_object(
                 'source',      'inventory_adjustment',

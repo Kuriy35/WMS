@@ -84,6 +84,20 @@ public class AdminController : ControllerBase
 
         return Ok(response);
     }
+    
+    [HttpPost("clear-db")]
+    public async Task<IActionResult> ClearDb()
+    {
+        try
+        {
+            var result = await _dataInitService.ClearDatabaseAsync();
+            return Ok(result);
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { message = "Failed to clear database", error = ex.ToString() });
+        }
+    }
 
     [HttpGet("diag")]
     public IActionResult Diag()

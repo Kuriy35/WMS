@@ -68,9 +68,7 @@ BEGIN
                 FOR UPDATE;
 
                 IF COALESCE(v_qty, 0) < det.quantity THEN
-                    RAISE EXCEPTION
-                        'Outbound: insufficient stock for batch % in cell % (need %, have %)',
-                        det.batch_id, det.cell_src_id, det.quantity, COALESCE(v_qty, 0);
+                    RAISE EXCEPTION 'Недостатньо товару на складі для виконання операції.';
                 END IF;
 
                 IF v_qty = det.quantity THEN
@@ -93,9 +91,7 @@ BEGIN
                 FOR UPDATE;
 
                 IF COALESCE(v_qty, 0) < det.quantity THEN
-                    RAISE EXCEPTION
-                        'Transfer: insufficient stock for batch % in cell % (need %, have %)',
-                        det.batch_id, det.cell_src_id, det.quantity, COALESCE(v_qty, 0);
+                    RAISE EXCEPTION 'Недостатньо товару на складі для виконання операції.';
                 END IF;
 
                 -- Volume check on destination cell
@@ -139,9 +135,7 @@ BEGIN
                 FOR UPDATE;
 
                 IF COALESCE(v_qty, 0) < det.quantity THEN
-                    RAISE EXCEPTION
-                        'Write-off: insufficient stock for batch % in cell % (need %, have %)',
-                        det.batch_id, det.cell_src_id, det.quantity, COALESCE(v_qty, 0);
+                    RAISE EXCEPTION 'Недостатньо товару на складі для виконання операції.';
                 END IF;
 
                 IF v_qty = det.quantity THEN
@@ -160,60 +154,63 @@ BEGIN
         -- Stamp closed_at directly on the NEW row (avoids duplicate audit log)
         NEW.closed_at := NOW();
 
-    -- ── CANCELLATION path (only if previously completed) ─────────────────
-    ELSIF NEW.status = 'cancelled' AND OLD.status = 'completed' THEN
+    -- ── CANCELLATION path ─────────────────────────────────────────────────
+    ELSIF NEW.status = 'cancelled' AND OLD.status IN ('completed', 'draft') THEN
+        
+        -- If it was previously completed, reverse the stock
+        IF OLD.status = 'completed' THEN
+            FOR det IN
+                SELECT dd.batch_id,
+                       dd.cell_src_id,
+                       dd.cell_dst_id,
+                       dd.quantity
+                FROM   document_detail dd
+                WHERE  dd.document_id = NEW.id
+            LOOP
+                IF NEW.type = 'inbound' THEN
+                    -- Reverse: remove from cell_dst
+                    SELECT quantity INTO v_qty FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                    IF COALESCE(v_qty, 0) = det.quantity THEN
+                        DELETE FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                    ELSE
+                        UPDATE stock
+                        SET    quantity   = quantity - det.quantity,
+                               updated_at = NOW()
+                        WHERE  batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                    END IF;
 
-        FOR det IN
-            SELECT dd.batch_id,
-                   dd.cell_src_id,
-                   dd.cell_dst_id,
-                   dd.quantity
-            FROM   document_detail dd
-            WHERE  dd.document_id = NEW.id
-        LOOP
-            IF NEW.type = 'inbound' THEN
-                -- Reverse: remove from cell_dst
-                SELECT quantity INTO v_qty FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
-                IF COALESCE(v_qty, 0) = det.quantity THEN
-                    DELETE FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
-                ELSE
-                    UPDATE stock
-                    SET    quantity   = quantity - det.quantity,
-                           updated_at = NOW()
-                    WHERE  batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                ELSIF NEW.type IN ('outbound', 'write_off', 'writeoff') THEN
+                    -- Reverse: add back to cell_src
+                    INSERT INTO stock (batch_id, cell_id, quantity)
+                    VALUES (det.batch_id, det.cell_src_id, det.quantity)
+                    ON CONFLICT (batch_id, cell_id)
+                    DO UPDATE SET
+                        quantity   = stock.quantity + EXCLUDED.quantity,
+                        updated_at = NOW();
+
+                ELSIF NEW.type = 'transfer' THEN
+                    -- Reverse: add back to cell_src, remove from cell_dst
+                    INSERT INTO stock (batch_id, cell_id, quantity)
+                    VALUES (det.batch_id, det.cell_src_id, det.quantity)
+                    ON CONFLICT (batch_id, cell_id)
+                    DO UPDATE SET
+                        quantity   = stock.quantity + EXCLUDED.quantity,
+                        updated_at = NOW();
+
+                    SELECT quantity INTO v_qty FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                    IF COALESCE(v_qty, 0) = det.quantity THEN
+                        DELETE FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                    ELSE
+                        UPDATE stock
+                        SET    quantity   = quantity - det.quantity,
+                               updated_at = NOW()
+                        WHERE  batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                    END IF;
                 END IF;
+            END LOOP;
+        END IF;
 
-            ELSIF NEW.type IN ('outbound', 'write_off') THEN
-                -- Reverse: add back to cell_src
-                INSERT INTO stock (batch_id, cell_id, quantity)
-                VALUES (det.batch_id, det.cell_src_id, det.quantity)
-                ON CONFLICT (batch_id, cell_id)
-                DO UPDATE SET
-                    quantity   = stock.quantity + EXCLUDED.quantity,
-                    updated_at = NOW();
-
-            ELSIF NEW.type = 'transfer' THEN
-                -- Reverse: add back to cell_src, remove from cell_dst
-                INSERT INTO stock (batch_id, cell_id, quantity)
-                VALUES (det.batch_id, det.cell_src_id, det.quantity)
-                ON CONFLICT (batch_id, cell_id)
-                DO UPDATE SET
-                    quantity   = stock.quantity + EXCLUDED.quantity,
-                    updated_at = NOW();
-
-                SELECT quantity INTO v_qty FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
-                IF COALESCE(v_qty, 0) = det.quantity THEN
-                    DELETE FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
-                ELSE
-                    UPDATE stock
-                    SET    quantity   = quantity - det.quantity,
-                           updated_at = NOW()
-                    WHERE  batch_id = det.batch_id AND cell_id = det.cell_dst_id;
-                END IF;
-            END IF;
-        END LOOP;
-
-        -- Stamp closed_at directly on the NEW row (avoids duplicate audit log)
+        -- Stamp closed_at for both COMPLETED->CANCELLED and DRAFT->CANCELLED
         NEW.closed_at := NOW();
 
     END IF;
@@ -274,11 +271,11 @@ BEGIN
 
     -- Build record_id: composite key for stock, simple id for others
     IF TG_TABLE_NAME = 'stock' THEN
-        IF TG_OP = 'DELETE' THEN
-            v_record_id := OLD.batch_id::TEXT || ':' || OLD.cell_id::TEXT;
-        ELSE
-            v_record_id := NEW.batch_id::TEXT || ':' || NEW.cell_id::TEXT;
-        END IF;
+        if TG_OP = 'DELETE' then
+            v_record_id := OLD.batch_id::TEXT || '-' || OLD.cell_id::TEXT;
+        else
+            v_record_id := NEW.batch_id::TEXT || '-' || NEW.cell_id::TEXT;
+        end if;
     ELSE
         IF TG_OP = 'DELETE' THEN
             v_record_id := (row_to_json(OLD)->>'id')::TEXT;

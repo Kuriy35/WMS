@@ -9,6 +9,8 @@ interface TableFooterProps {
   onPageSizeChange?: (pageSize: number) => void;
   pageSizeOptions?: number[];
   compact?: boolean; // Kept for API compatibility but styles will enforce an inline single row
+  itemLabel?: string;
+  pageSizeLabel?: string;
 }
 
 export default function TableFooter({
@@ -18,7 +20,9 @@ export default function TableFooter({
   onPageChange,
   onPageSizeChange,
   pageSizeOptions = [10, 25, 50, 100],
-  compact = false
+  compact = false,
+  itemLabel = 'записів',
+  pageSizeLabel = 'Показати по'
 }: TableFooterProps) {
   const totalPages = Math.ceil(totalCount / pageSize);
   if (totalPages <= 0 && totalCount === 0) return null;
@@ -51,25 +55,27 @@ export default function TableFooter({
         alignItems: 'center', 
         justifyContent: 'space-between', 
         padding: '0.75rem 1.5rem', 
-        borderTop: '1px solid #e2e8f0',
+        borderTop: '1px solid #f1f5f9',
         flexWrap: 'nowrap',
         color: '#475569', // text-slate-600
         background: '#fff',
-        fontSize: '0.8125rem'
+        fontSize: '0.75rem',
+        gap: '1rem',
+        overflow: 'hidden'
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '2.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
            <span style={{ color: '#64748b' }}>
              Показано <span style={{ fontWeight: 600, color: '#1e293b' }}>{startIdx}</span>-
              <span style={{ fontWeight: 600, color: '#1e293b' }}>{endIdx}</span> з 
-             <span style={{ fontWeight: 600, color: '#1e293b', marginLeft: '3px' }}>{totalCount.toLocaleString()}</span> активів
+             <span style={{ fontWeight: 600, color: '#1e293b', marginLeft: '3px' }}>{totalCount.toLocaleString()}</span> {itemLabel}
            </span>
         </div>
         
-        {onPageSizeChange && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-            <span style={{ color: '#94a3b8', textTransform: 'uppercase', fontSize: '10px', letterSpacing: '0.05em', fontWeight: 700 }}>Щільність списку</span>
+        {onPageSizeChange && !compact && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', whiteSpace: 'nowrap' }}>
+            <span style={{ color: '#94a3b8', textTransform: 'uppercase', fontSize: '9px', letterSpacing: '0.05em', fontWeight: 700 }}>{pageSizeLabel}</span>
             <select 
               className="filter-input"
               value={pageSize} 
@@ -147,7 +153,7 @@ export default function TableFooter({
           className="pagination-btn" 
           onClick={(e) => { e.preventDefault(); onPageChange(totalPages); }} 
           disabled={page >= totalPages}
-          style={{ width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '4px', border: '1px solid #e2e8f0', background: '#fff', color: page >= totalPages ? '#cbd5e1' : '#64748b' }}
+          style={{ width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '4px', border: '1px solid #e2e8f0', background: '#fff', color: page >= totalPages ? '#cbd5e1' : '#64748b', marginLeft: '0.25rem' }}
         >
           <ChevronsRight size={14} />
         </button>

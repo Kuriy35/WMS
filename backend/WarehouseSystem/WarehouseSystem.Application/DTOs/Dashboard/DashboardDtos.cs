@@ -17,4 +17,4 @@ public record DashboardSummary(
     PagedResponse<ExpiringBatchDto> ExpiredBatches);
 
 public record WarehouseLoadItem(string WarehouseName, decimal Utilization);
-public record RecentDocumentItem(int Id, string Type, string Status, DateTime DateCreated, string CreatedBy);
+public record RecentDocumentItem(int Id, string Type, string Status, DateTime DateCreated, string CreatedBy, bool HasShortage = false);

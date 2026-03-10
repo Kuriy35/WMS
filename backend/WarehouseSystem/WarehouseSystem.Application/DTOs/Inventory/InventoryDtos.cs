@@ -8,4 +8,4 @@ public record InventoryLineDto(int Id, int BatchId, string ProductName, string S
 
 public record InventoryFilter(int? WarehouseId, string? Status, DateTime? DateFrom, DateTime? DateTo, int Page = 1, int PageSize = 20, string? Search = null);
 
-public record StartInventoryRequest(int WarehouseId, string? Notes, int[]? CellIds, int[]? CategoryIds);
+public record StartInventoryRequest(int WarehouseId, string? Notes, int[]? CellIds, int[]? CategoryIds, int[]? ProductIds);

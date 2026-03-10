@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useDashboard, useLowStock, useExpiredBatchesReport, useExpiringBatches, useWarehouses } from '../../hooks/queries';
+import { useDashboard, useLowStock, useExpiredBatchesReport, useExpiringBatches, useWarehouses, useDocuments } from '../../hooks/queries';
 import { useNavigate } from 'react-router-dom';
 import { 
   BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, 
@@ -10,7 +10,7 @@ import {
   Warehouse, Package, Clock, Activity, Zap, Calendar,
   ArrowRight, ShieldCheck, Cpu, LayoutGrid, Globe, 
   Terminal, ShieldAlert, BarChart3, Settings, Bell, 
-  ExternalLink, Signal, MapPin, ArrowUpRight, CheckCircle2, History
+  ExternalLink, Signal, MapPin, ArrowUpRight, CheckCircle2, History, FileText
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
@@ -36,13 +36,16 @@ export default function DashboardPage() {
   const [expiringPage, setExpiringPage] = useState(1);
   const { data: expiringData, isFetching: isExpiringFetching } = useExpiringBatches(30, undefined, undefined, undefined, expiringPage, 10);
 
+  const [docPage, setDocPage] = useState(1);
+  const { data: docsData, isFetching: isDocsFetching } = useDocuments(docPage, 5);
+
   if (isDashboardFetching && !dashboardData) {
     return (
       <div style={{ height: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1.5rem' }}>
         <div className="spinner-lg"></div>
         <div style={{ textAlign: 'center' }}>
-           <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Синхронізація глобальних метрик</h2>
-           <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.5rem' }}>Встановлення безпечного з'єднання з системними ресурсами...</p>
+           <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Завантаження панелі...</h2>
+           <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.5rem' }}>Отримання актуальних даних зі складів...</p>
         </div>
       </div>
     );
@@ -59,9 +62,32 @@ export default function DashboardPage() {
   const expiringItems = expiringData?.items ?? (expiringPage === 1 ? dashboardData.expiringSoonBatches.items : []) ?? [];
   const expiringTotal = expiringData?.totalCount ?? dashboardData.expiringSoonCount;
 
+  const docItems = docsData?.items ?? (docPage === 1 ? dashboardData.recentDocuments : []) ?? [];
+  const docTotal = docsData?.totalCount ?? 0;
+
   const ukLocale = {
     months: ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'],
     monthsShort: ['січ', 'лют', 'бер', 'квіт', 'трав', 'черв', 'лип', 'серп', 'вер', 'жовт', 'лист', 'груд']
+  };
+
+  const formatDateUA = (datePath?: string) => {
+    if (!datePath) return '-';
+    const d = new Date(datePath);
+    const day = d.getDate();
+    const month = ukLocale.months[d.getMonth()];
+    const year = d.getFullYear();
+    return `${day} ${month} ${year}`;
+  };
+
+  const formatUnitUA = (unit: string) => {
+    const unitsMap: Record<string, string> = {
+      'pcs': 'шт.',
+      'kg': 'кг',
+      'l': 'л',
+      'm3': 'м³',
+      'g': 'г'
+    };
+    return unitsMap[unit.toLowerCase()] || unit;
   };
 
   return (
@@ -70,7 +96,7 @@ export default function DashboardPage() {
         <div>
           <h1 className="page-title" style={{ color: '#1e293b' }}>Панель управління</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-             Моніторинг підприємства: <strong>{dashboardData.totalWarehouses} об'єктів</strong> синхронізовано.
+             Моніторинг підприємства: <strong>{dashboardData.totalWarehouses} складів</strong> синхронізовано.
           </p>
         </div>
         
@@ -106,13 +132,13 @@ export default function DashboardPage() {
            <div className="stat-icon-wrapper" style={{ background: 'rgba(99, 102, 241, 0.1)', color: '#4f46e5' }}>
               <Package size={20} />
            </div>
-           <div className="stat-label">Одиниці запасів</div>
+           <div className="stat-label">Усього товарів</div>
            <div className="stat-value">{dashboardData?.totalProducts || 0}</div>
         </button>
 
         <button className="card premium-stat" onClick={() => navigate('/documents')}>
            <div className="stat-icon-wrapper" style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#059669' }}>
-              <Activity size={20} />
+              <FileText size={20} />
            </div>
            <div className="stat-label">Довідкові документи</div>
            <div className="stat-value">{dashboardData?.totalDraftDocuments || 0}</div>
@@ -122,37 +148,159 @@ export default function DashboardPage() {
            <div className="stat-icon-wrapper" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }}>
               <ShieldAlert size={20} />
            </div>
-           <div className="stat-label">Попередження про низький запас</div>
+           <div className="stat-label">Низький запас</div>
            <div className="stat-value" style={{ color: '#ef4444' }}>{dashboardData?.lowStockCount || 0}</div>
         </button>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '3rem', marginBottom: '5rem' }}>
         
-        {/* Row 1: Попередження про низький запас (Full-width) */}
+        {/* Row 1: Expired & Expiring Soon (Side-by-side) */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2.5rem' }}>
+          {/* Expired Table */}
+          <div className="card" style={{ padding: 0, minHeight: '520px', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+               <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Прострочені товари</h2>
+            </div>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              {isExpiredFetching && (!expiredData || expiredItems.length === 0) ? (
+                <div style={{ padding: '1rem' }}><TableSkeleton rows={10} /></div>
+              ) : expiredTotal > 0 ? (
+                <>
+                  <div className="table-scroll" style={{ flex: 1, minHeight: '400px' }}>
+                    <table className="table-premium">
+                      <thead>
+                        <tr>
+                          <th>Назва товару</th>
+                          <th>ТЕРМІН</th>
+                          <th style={{ textAlign: 'right' }}>КІЛЬКІСТЬ</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {expiredItems.map((b: any, idx: number) => (
+                          <tr key={idx}>
+                            <td>
+                              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '200px' }}>{b.productName}</span>
+                                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Партія # {b.batchId}</span>
+                              </div>
+                            </td>
+                            <td>
+                              <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '0.875rem' }}>
+                                {formatDateUA(b.expiryDate)}
+                              </span>
+                            </td>
+                            <td style={{ textAlign: 'right' }}>
+                              <span style={{ fontWeight: 600, color: '#1e293b' }}>
+                                {b.totalQty?.toLocaleString() || 0} {formatUnitUA(b.unit || 'шт')}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TableFooter 
+                    page={expiredPage} 
+                    pageSize={10} 
+                    totalCount={expiredTotal} 
+                    onPageChange={setExpiredPage} 
+                    pageSizeLabel="Показати по"
+                  />
+                </>
+              ) : (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem' }}>
+                  <ShieldCheck size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1rem' }} />
+                  <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Прострочених товарів не знайдено.</div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Expiring Soon Table */}
+          <div className="card" style={{ padding: 0, minHeight: '520px', display: 'flex', flexDirection: 'column' }}>
+            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+               <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Товари з коротким терміном</h2>
+            </div>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              {isExpiringFetching && (!expiringData || expiringItems.length === 0) ? (
+                <div style={{ padding: '1rem' }}><TableSkeleton rows={10} /></div>
+              ) : expiringTotal > 0 ? (
+                <>
+                  <div className="table-scroll" style={{ flex: 1, minHeight: '400px' }}>
+                    <table className="table-premium">
+                      <thead>
+                        <tr>
+                          <th>Назва товару</th>
+                          <th>ТЕРМІН</th>
+                          <th style={{ textAlign: 'right' }}>КІЛЬКІСТЬ</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {expiringItems.map((b: any, idx: number) => (
+                          <tr key={idx}>
+                            <td>
+                              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '200px' }}>{b.productName}</span>
+                                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{b.sku}</span>
+                              </div>
+                            </td>
+                            <td>
+                              <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                <span style={{ color: '#f59e0b', fontWeight: 700, fontSize: '0.875rem' }}>
+                                  {formatDateUA(b.expiryDate)}
+                                </span>
+                                <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Залишилося днів: {b.daysLeft}</span>
+                              </div>
+                            </td>
+                            <td style={{ textAlign: 'right' }}>
+                              <span style={{ fontWeight: 600, color: '#1e293b' }}>
+                                {b.totalQty?.toLocaleString() || 0} {formatUnitUA(b.unit || 'шт')}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TableFooter 
+                    page={expiringPage} 
+                    pageSize={10} 
+                    totalCount={expiringTotal} 
+                    onPageChange={setExpiringPage}
+                    pageSizeLabel="Показати по"
+                  />
+                </>
+              ) : (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem' }}>
+                  <CheckCircle2 size={48} style={{ color: '#10b981', opacity: 0.1, marginBottom: '1rem' }} />
+                  <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Товарів з коротким терміном не знайдено.</div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Row 2: Попередження про низький запас (Full-width) */}
         <div className="card" style={{ padding: 0 }}>
           <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <ShieldAlert size={22} style={{ color: '#ef4444' }} />
-                <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Попередження про низький запас</h2>
+                <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Низький запас</h2>
              </div>
              <button className="btn btn-ghost" style={{ fontSize: '0.75rem' }} onClick={() => navigate('/stock?status=Low')}>Повний перегляд запасів</button>
           </div>
           <div className="table-container" style={{ border: 'none', borderRadius: 0, boxShadow: 'none' }}>
             {isAlertsFetching && (!alertsData || lowStockItems.length === 0) ? (
-               <TableSkeleton rows={10} />
+               <div style={{ padding: '1rem' }}><TableSkeleton rows={10} /></div>
             ) : lowStockTotal > 0 ? (
               <>
-                <div className="table-scroll">
-                  {isAlertsFetching && (
-                    <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '2px', background: 'var(--accent)', opacity: 0.5, zIndex: 20 }}>
-                      <div className="animate-pulse" style={{ height: '100%', background: 'var(--accent)' }}></div>
-                    </div>
-                  )}
+                <div className="table-scroll" style={{ minHeight: '400px' }}>
                   <table className="table-premium">
                     <thead>
                       <tr>
-                        <th>Специфікація товару</th>
+                        <th>Назва товару</th>
+                        <th>Склад</th>
                         <th>Поточна кількість</th>
                         <th style={{ textAlign: 'right' }}>Цільовий поріг</th>
                       </tr>
@@ -167,7 +315,10 @@ export default function DashboardPage() {
                              </div>
                           </td>
                           <td>
-                             <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '0.925rem' }}>{(s.totalQty ?? 0).toLocaleString()} {s.unit}</span>
+                             <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '200px' }}>{s.warehouseName || 'Не вказано'}</span>
+                          </td>
+                          <td>
+                             <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '0.925rem' }}>{(s.totalQty ?? 0).toLocaleString()} {formatUnitUA(s.unit || 'шт')}</span>
                           </td>
                           <td style={{ textAlign: 'right' }}>
                              <span style={{ color: '#94a3b8', fontWeight: 600 }}>{s.minStockLevel || 0}</span>
@@ -188,132 +339,16 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Row 2: Expired & Термін закінчується незабаром (2-column) */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2.5rem' }}>
-          <div className="card" style={{ padding: 0 }}>
-            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-               <ShieldAlert size={18} style={{ color: '#ef4444' }} />
-               <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Прострочені запаси</h2>
-            </div>
-            <div className="table-container" style={{ border: 'none', borderRadius: 0, boxShadow: 'none' }}>
-              {isExpiredFetching && (!expiredData || expiredItems.length === 0) ? (
-                <TableSkeleton rows={10} />
-              ) : expiredTotal > 0 ? (
-                <>
-                  <div className="table-scroll">
-                    {isExpiredFetching && (
-                        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '2px', background: 'var(--accent)', opacity: 0.5, zIndex: 20 }}>
-                          <div className="animate-pulse" style={{ height: '100%', background: 'var(--accent)' }}></div>
-                        </div>
-                    )}
-                    <table className="table-premium">
-                      <thead>
-                        <tr>
-                          <th>Назва активу</th>
-                          <th style={{ textAlign: 'right' }}>Дата припинення</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {expiredItems.slice(0, 10).map((b: any, idx: number) => (
-                          <tr key={idx}>
-                            <td>
-                              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '300px' }}>{b.productName}</span>
-                                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Партія # {b.batchId}</span>
-                              </div>
-                            </td>
-                            <td style={{ textAlign: 'right' }}>
-                              <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '0.875rem' }}>
-                                {b.expiryDate ? (() => {
-                                  const d = new Date(b.expiryDate);
-                                  const day = d.getDate().toString().padStart(2, '0');
-                                  const month = ukLocale.monthsShort[d.getMonth()];
-                                  const year = d.getFullYear();
-                                  return `${day} ${month} ${year}`;
-                                })() : '—'}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <TableFooter page={expiredPage} pageSize={10} totalCount={expiredTotal} onPageChange={setExpiredPage} />
-                </>
-              ) : (
-                <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <Package size={48} style={{ color: '#94a3b8', opacity: 0.1, marginBottom: '1.5rem' }} />
-                  <div className="empty-state-message" style={{ color: '#94a3b8' }}>Прострочених активів не ідентифіковано.</div>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="card" style={{ padding: 0 }}>
-            <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-               <Clock size={18} style={{ color: '#f59e0b' }} />
-               <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Термін закінчується незабаром</h2>
-            </div>
-            <div className="table-container" style={{ border: 'none', borderRadius: 0, boxShadow: 'none' }}>
-              {isExpiringFetching && (!expiringData || expiringItems.length === 0) ? (
-                <TableSkeleton rows={10} />
-              ) : expiringTotal > 0 ? (
-                <>
-                  <div className="table-scroll">
-                    {isExpiringFetching && (
-                        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '2px', background: 'var(--accent)', opacity: 0.5, zIndex: 20 }}>
-                          <div className="animate-pulse" style={{ height: '100%', background: 'var(--accent)' }}></div>
-                        </div>
-                    )}
-                    <table className="table-premium">
-                      <thead>
-                        <tr>
-                          <th>SKU активу</th>
-                          <th style={{ textAlign: 'right' }}>Вікно стабільності</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {expiringItems.slice(0, 10).map((b: any, idx: number) => (
-                          <tr key={idx}>
-                            <td>
-                              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '300px' }}>{b.productName}</span>
-                                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Артикул: {b.sku}</span>
-                              </div>
-                            </td>
-                            <td style={{ textAlign: 'right' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                                <span style={{ color: '#f59e0b', fontWeight: 700 }}>{b.daysLeft} днів</span>
-                                <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{(b.totalQty ?? 0).toLocaleString()} од.</span>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <TableFooter page={expiringPage} pageSize={10} totalCount={expiringTotal} onPageChange={setExpiringPage} />
-                </>
-              ) : (
-                <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                  <CheckCircle2 size={48} style={{ color: '#10b981', opacity: 0.1, marginBottom: '1.5rem' }} />
-                  <div className="empty-state-message" style={{ color: '#94a3b8' }}>Всі розподіли партій безпечні.</div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-
         {/* Row 3: Global Logistics & Audit Data */}
         <div style={{ display: 'grid', gridTemplateColumns: '1.6fr 1fr', gap: '2.5rem' }}>
-          <div className="card">
+          <div className="card" style={{ display: 'flex', flexDirection: 'column', height: '510px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
               <div>
-                <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Завантаження потужностей об'єктів</h2>
-                <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Глобальна щільність зберігання в активних топологіях.</p>
+                <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Завантаження складів</h2>
+                <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Моніторинг вільного місця на кожному складі</p>
               </div>
             </div>
-            <div style={{ height: '380px' }}>
+            <div style={{ flex: 1, minHeight: 0 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dashboardData.warehouseLoads} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="#f1f5f9" strokeDasharray="3 3" />
@@ -321,8 +356,10 @@ export default function DashboardPage() {
                   <YAxis domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
                   <Tooltip 
                     cursor={{ fill: 'rgba(241, 245, 249, 0.5)' }}
-                    contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)' }}
+                    contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', color: '#1e293b' }}
                     labelStyle={{ color: '#1e293b', fontWeight: 700, marginBottom: '6px' }}
+                    itemStyle={{ color: '#1e293b', fontSize: '0.875rem' }}
+                    formatter={(value: number) => [`${value}%`, 'Завантажено']}
                   />
                   <Bar dataKey="utilization" radius={[6, 6, 0, 0]} barSize={48}>
                      {dashboardData.warehouseLoads.map((entry: any, index: number) => (
@@ -337,50 +374,80 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <div className="card" style={{ padding: 0, display: 'flex', flexDirection: 'column' }}>
+          <div className="card" style={{ padding: 0, display: 'flex', flexDirection: 'column', height: '510px' }}>
             <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Операційний журнал</h2>
-              <button className="btn btn-ghost" style={{ fontSize: '0.75rem' }} onClick={() => navigate('/documents')}>Аудит-логи</button>
+              <button className="btn btn-ghost" style={{ fontSize: '0.75rem' }} onClick={() => navigate('/documents')}>Історія документів</button>
             </div>
-            {(dashboardData.recentDocuments || []).length > 0 ? (
-              <div style={{ flex: 1, overflow: 'hidden' }}>
-                <table className="table-premium">
-                  <thead>
-                    <tr>
-                      <th>ID посилання</th>
-                      <th>Статус</th>
-                      <th style={{ textAlign: 'right' }}>Час синхронізації</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(dashboardData.recentDocuments || []).map(d => {
-                      const s = STATUS_CONFIG[d.status.toLowerCase()] || STATUS_CONFIG.draft;
-                      return (
-                        <tr key={d.id} onClick={() => navigate(`/documents/${d.id}`)} style={{ cursor: 'pointer' }}>
-                          <td>
-                             <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                 <span style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.875rem' }}>ПРОТОКОЛ-{d.id}</span>
-                                 <span style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.025em' }}>{d.type === 'inbound' ? 'Прихід' : d.type === 'outbound' ? 'Розхід' : d.type === 'transfer' ? 'Переміщення' : 'Списання'}</span>
-                             </div>
-                          </td>
-                          <td>
-                            <span className={`badge ${s.class}`} style={{ fontSize: '0.65rem', fontWeight: 700 }}>{s.label}</span>
-                          </td>
-                          <td style={{ textAlign: 'right', color: '#64748b', fontSize: '0.8125rem' }}>
-                            {d.dateCreated ? format(new Date(d.dateCreated), 'HH:mm') : '—'}
-                          </td>
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              {isDocsFetching && (!docsData || docItems.length === 0) ? (
+                <div style={{ padding: '1rem' }}><TableSkeleton rows={5} /></div>
+              ) : docItems.length > 0 ? (
+                <>
+                  <div className="table-scroll" style={{ flex: 1, minHeight: '320px' }}>
+                    <table className="table-premium">
+                      <thead>
+                        <tr>
+                          <th>Документ</th>
+                          <th>Статус</th>
+                          <th style={{ textAlign: 'right' }}>Час операції</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="empty-state-container" style={{ padding: '4rem 1.5rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <History size={40} style={{ color: '#94a3b8', opacity: 0.1, marginBottom: '1rem' }} />
-                <div className="empty-state-message" style={{ color: '#94a3b8' }}>Точок даних в інтервалі не виявлено.</div>
-              </div>
-            )}
+                      </thead>
+                      <tbody>
+                        {docItems.map((d: any) => {
+                          const s = STATUS_CONFIG[d.status.toLowerCase()] || STATUS_CONFIG.draft;
+                          const isClosed = d.status.toLowerCase() === 'completed' || d.status.toLowerCase() === 'cancelled';
+                          return (
+                            <tr key={d.id} onClick={() => navigate(`/documents/${d.id}`)} style={{ cursor: 'pointer' }}>
+                              <td>
+                                 <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                     <span style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.875rem' }}>ДОКУМЕНТ-{d.id}</span>
+                                     <span style={{ fontSize: '0.65rem', color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.025em' }}>
+                                       {(d.type === 'write_off' || d.type === 'writeoff') ? 'Списання' : d.type === 'inbound' ? 'Прихід' : d.type === 'outbound' ? 'Відвантаження' : d.type === 'transfer' ? 'Переміщення' : d.type}
+                                     </span>
+                                 </div>
+                              </td>
+                               <td>
+                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
+                                   <span className={`badge ${s.class}`} style={{ fontSize: '0.65rem', fontWeight: 700 }}>{s.label}</span>
+                                   {d.status.toLowerCase() === 'draft' && d.hasShortage && (
+                                     <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fecaca', fontWeight: 800, fontSize: '0.55rem', padding: '0.1rem 0.4rem', gap: '0.2rem' }}>
+                                        <ShieldAlert size={8} /> ОЧІКУЄ ПОПОВНЕННЯ
+                                     </span>
+                                   )}
+                                 </div>
+                               </td>
+                              <td style={{ textAlign: 'right', color: '#64748b', fontSize: '0.8125rem' }}>
+                                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                                  <span style={{ fontSize: '0.65rem', fontWeight: 600, color: '#94a3b8' }}>
+                                    {isClosed ? 'Час закриття' : 'Час відкриття'}
+                                  </span>
+                                  <span style={{ fontWeight: 700 }}>
+                                    {isClosed && d.closedAt ? format(new Date(d.closedAt), 'HH:mm') : format(new Date(d.dateCreated), 'HH:mm')}
+                                  </span>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                  <TableFooter 
+                    page={docPage} 
+                    pageSize={5} 
+                    totalCount={docTotal} 
+                    onPageChange={setDocPage}
+                    pageSizeLabel="Показати по"
+                  />
+                </>
+              ) : (
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 1.5rem' }}>
+                  <History size={40} style={{ color: '#94a3b8', opacity: 0.1, marginBottom: '1rem' }} />
+                  <div style={{ color: '#94a3b8' }}>Точок даних в інтервалі не виявлено.</div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>

@@ -9,8 +9,9 @@ import {
 } from 'lucide-react';
 import { useStock, useWarehouses, useBatches } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
-import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
+import TableSkeleton from '../../components/TableSkeleton';
+import { mapUnit } from '../../utils/formatters';
 
 function BatchDetails({ productId, warehouseId }: { productId: number, warehouseId?: number, productName: string, sku: string }) {
   const { data, isLoading } = useBatches(productId, warehouseId);
@@ -35,7 +36,7 @@ function BatchDetails({ productId, warehouseId }: { productId: number, warehouse
     <div style={{ padding: '2rem', backgroundColor: 'var(--bg-slate-50)', borderBottom: '1px solid var(--border)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
          <Clock size={18} className="text-muted" />
-         <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700 }}>Деталі інвентаризації за партіями</h4>
+         <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700 }}>Перелік партій</h4>
       </div>
       <div className="table-container" style={{ background: '#fff' }}>
         <table className="table-premium">
@@ -124,21 +125,21 @@ export default function StockPage() {
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Книга життєвого циклу запасів</h1>
+          <h1 className="page-title" style={{ color: '#1e293b' }}>Залишки товарів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Логістичне відстеження в реальному часі та аудит партій на всіх вузлах.
+            Моніторинг запасів по всіх складах.
           </p>
         </div>
       </div>
 
       <div className="filter-bar" style={{ marginBottom: '2rem', border: '1px solid #e2e8f0' }}>
          <div style={{ flex: 1, minWidth: '250px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Пошук у книзі</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Пошук</label>
             <div style={{ position: 'relative' }}>
               <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input
                 className="filter-input"
-                placeholder="Артикул або ключове слово..."
+                placeholder="Пошук за артикулом або назвою..."
                 style={{ paddingLeft: '32px', border: '1px solid #e2e8f0' }}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -146,25 +147,25 @@ export default function StockPage() {
             </div>
          </div>
          <div style={{ flexShrink: 0, width: '220px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Ідентифікатор вузла</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Склад</label>
             <select
               className="filter-input"
               style={{ border: '1px solid #e2e8f0' }}
               value={warehouseId ?? ''}
               onChange={e => setWarehouseId(e.target.value ? Number(e.target.value) : undefined)}
             >
-              <option value="">Глобальна мережа</option>
+              <option value="">Усі склади</option>
               {warehouses.map((w: any) => (
                 <option key={w.id} value={w.id}>{w.name}</option>
               ))}
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Цілісність запасів</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Статус</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
-              <option value="all">Повний спектр</option>
-              <option value="OK">Оптимальний стан</option>
-              <option value="Low">Критичний поріг</option>
+              <option value="all">Усі стани</option>
+              <option value="OK">Оптимальний рівень</option>
+              <option value="Low">Низький запас</option>
               <option value="Expired">Прострочено</option>
             </select>
          </div>
@@ -194,11 +195,11 @@ export default function StockPage() {
               <table className="table-premium">
                 <thead>
                   <tr>
-                    <th style={{ width: '400px' }}>Категорія активу</th>
-                    <th>Складський вузол</th>
-                    <th style={{ textAlign: 'right' }}>Поточний запас</th>
-                    <th style={{ textAlign: 'center' }}>Стан</th>
-                    <th style={{ textAlign: 'right' }}>Дії</th>
+                    <th style={{ width: '400px' }}>Назва товару</th>
+                    <th>Склад</th>
+                    <th style={{ textAlign: 'right' }}>Залишок</th>
+                    <th style={{ textAlign: 'center' }}>Статус</th>
+                    <th style={{ textAlign: 'right' }}>Деталі</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -232,7 +233,7 @@ export default function StockPage() {
                           <td style={{ paddingLeft: '5rem' }}>
                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#64748b', fontSize: '0.8125rem' }}>
                                 <Box size={14} style={{ color: '#94a3b8' }} />
-                                <span>Одиниця: {row.unit}</span>
+                                 <span>Одиниця: {mapUnit(row.unit)}</span>
                              </div>
                           </td>
                           <td>
@@ -244,7 +245,7 @@ export default function StockPage() {
                           <td style={{ textAlign: 'right' }}>
                             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
                                <span style={{ fontSize: '1.125rem', fontWeight: 700, color: '#1e293b' }}>{(row.totalQty ?? 0).toLocaleString()}</span>
-                               <span style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}>{row.unit}</span>
+                                <span style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 600 }}> {mapUnit(row.unit)}</span>
                             </div>
                           </td>
                           <td style={{ textAlign: 'center' }}>
@@ -268,7 +269,7 @@ export default function StockPage() {
                                 border: isExpanded ? '1px solid #dbeafe' : '1px solid transparent'
                               }}
                             >
-                               {isExpanded ? 'Аналізувати партії' : 'Переглянути партії'}
+                               {isExpanded ? 'Закрити деталі' : 'Деталі партій'}
                                {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                             </button>
                           </td>
@@ -297,7 +298,7 @@ export default function StockPage() {
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <Package size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-            <div className="empty-state-message" style={{ color: '#94a3b8' }}>Записів про запаси не знайдено за вибраними логістичними параметрами.</div>
+            <div className="empty-state-message" style={{ color: '#94a3b8' }}>Запасів не знайдено за вибраними параметрами.</div>
           </div>
         )}
       </div>

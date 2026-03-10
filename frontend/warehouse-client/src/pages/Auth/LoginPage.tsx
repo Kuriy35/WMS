@@ -26,8 +26,8 @@ export default function LoginPage() {
       setUser(meRes.data);
       navigate('/');
     } catch (err: any) {
-      const msg = err?.response?.data?.message ?? err?.response?.data ?? 'Невірні облікові дані. Протокол відхилено.';
-      setError(typeof msg === 'string' ? msg : 'Невірні облікові дані. Протокол відхилено.');
+      const msg = err?.response?.data?.message ?? err?.response?.data ?? 'Невірні облікові дані. Вхід відхилено.';
+      setError(typeof msg === 'string' ? msg : 'Невірні облікові дані. Вхід відхилено.');
     } finally {
       setLoading(false);
     }

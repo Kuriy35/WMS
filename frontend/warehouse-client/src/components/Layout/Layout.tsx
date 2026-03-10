@@ -12,13 +12,13 @@ import {
 import './Layout.css';
 
 const navItems = [
-  { to: '/',              label: 'Дашборд',       icon: LayoutGrid,     roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/',              label: 'Головна',       icon: LayoutGrid,     roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
   { to: '/warehouses',    label: 'Склади',        icon: Warehouse,      roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
   { to: '/categories',    label: 'Категорії',     icon: Folders,        roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
   { to: '/products',      label: 'Товари',        icon: Package,        roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
   { to: '/counterparties',label: 'Контрагенти',   icon: Users,          roles: ['admin', 'manager', 'accountant'] },
   { to: '/documents',     label: 'Документи',     icon: FileText,       roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/inventories',   label: 'Аудит',         icon: ClipboardCheck, roles: ['admin', 'manager', 'storekeeper'] },
+  { to: '/inventories',   label: 'Інвентаризація', icon: ClipboardCheck, roles: ['admin', 'manager', 'storekeeper'] },
   { to: '/stock',         label: 'Запаси',        icon: Database,       roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
   { to: '/reports',       label: 'Звіти',         icon: TrendingUp,     roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
   { to: '/admin',         label: 'Налаштування',  icon: Settings,       roles: ['admin'] },

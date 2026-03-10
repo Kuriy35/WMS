@@ -49,7 +49,10 @@ public class DashboardService(AppDbContext db, IReportService reportService) : I
             .Include(d => d.User)
             .OrderByDescending(d => d.DateCreated)
             .Take(5)
-            .Select(d => new RecentDocumentItem(d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(), d.DateCreated, d.User != null ? d.User.FullName : "System"))
+            .Select(d => new RecentDocumentItem(d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(), d.DateCreated, d.User != null ? d.User.FullName : "System",
+                d.Status == DocumentStatus.Draft && d.Details.Any(dd => 
+                    dd.CellSrcId != null && 
+                    db.Stocks.Where(s => s.BatchId == dd.BatchId && s.CellId == dd.CellSrcId).Sum(s => s.Quantity) < dd.Quantity)))
             .ToListAsync();
 
         // Expiring Soon (30 days) and Expired reports
@@ -68,7 +71,7 @@ public class DashboardService(AppDbContext db, IReportService reportService) : I
             lowStockItems.Take(5),
             expiringResult,
             new PagedResponse<ExpiringBatchDto>(
-                expiredResult.Items.Select(b => new ExpiringBatchDto(b.BatchId, b.ProductName, b.Sku, b.ExpiryDate, 0, b.Quantity)),
+                expiredResult.Items.Select(b => new ExpiringBatchDto(b.BatchId, b.ProductName, b.Sku, b.Unit, b.ExpiryDate, 0, b.TotalQty)),
                 expiredResult.TotalCount, 1, 5));
     }
 }

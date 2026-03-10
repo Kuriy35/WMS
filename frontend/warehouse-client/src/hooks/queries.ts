@@ -140,6 +140,14 @@ export const useDeleteCategory = () => {
   });
 };
 
+export const useUpdateCategory = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number; data: any }) => api.put(`/categories/${id}`, data),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['categories'] })
+  });
+};
+
 // ── Products ──────────────────────────────────────────────────────────────────
 export const useProducts = (page = 1, pageSize = 20, categoryId?: number, search?: string, status?: string) =>
   useQuery<PagedResult<ProductSummary>>({ 
@@ -223,6 +231,14 @@ export const useDeleteCounterparty = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => api.delete(`/counterparties/${id}`),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['counterparties'] })
+  });
+};
+
+export const useUpdateCounterparty = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, data }: { id: number, data: any }) => api.put(`/counterparties/${id}`, data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['counterparties'] })
   });
 };
@@ -329,7 +345,7 @@ export const useUpdateInventoryLine = () => {
   return useMutation({
     mutationFn: ({ inventoryId, lineId, actualQty }: { inventoryId: number; lineId: number; actualQty: number }) =>
       api.put(`/inventories/${inventoryId}/lines/${lineId}`, { actualQty }),
-    onSuccess: (_data, vars) => qc.invalidateQueries({ queryKey: ['inventoryLines', vars.inventoryId] })
+    onSuccess: (_data, vars) => qc.invalidateQueries({ queryKey: ['inventory', vars.inventoryId, 'lines'] })
   });
 };
 
@@ -418,9 +434,9 @@ export const useExpiredBatchesReport = (warehouseId?: number, search?: string, c
   });
 
 // ── Logs (admin) ──────────────────────────────────────────────────────────────
-export const useLogs = (page = 1, pageSize = 50, search?: string, tableName?: string, actionType?: string) =>
+export const useLogs = (page = 1, pageSize = 50, search?: string, tableName?: string, actionType?: string, dateFrom?: string, dateTo?: string) =>
   useQuery<PagedResult<LogItemDto>>({ 
-    queryKey: ['logs', page, pageSize, search, tableName, actionType], 
-    queryFn: () => api.get('/logs', { params: { page, pageSize, searchQuery: search, tableName, actionType } }).then(r => r.data),
+    queryKey: ['logs', page, pageSize, search, tableName, actionType, dateFrom, dateTo], 
+    queryFn: () => api.get('/logs', { params: { page, pageSize, searchQuery: search, tableName, actionType, dateFrom, dateTo } }).then(r => r.data),
     placeholderData: keepPreviousData
   });

@@ -43,11 +43,15 @@ export interface InboundDetailRequest { productId: number; purchasePrice: number
 export interface InventorySummary { id: number; warehouseName: string; dateStarted: string; dateCompleted: string | null; status: string; createdBy: string; }
 export interface InventoryDetailResponse { id: number; warehouseId: number; warehouseName: string; dateStarted: string; dateCompleted: string | null; status: string; createdBy: string; notes: string | null; }
 export interface InventoryLineDto { id: number; batchId: number; productName: string; sku: string; cellId: number; cellName: string; expectedQty: number; actualQty: number | null; discrepancy: number | null; }
-export interface StartInventoryRequest { warehouseId: number; notes: string | null; cellIds: number[] | null; categoryIds: number[] | null; }
+export interface StartInventoryRequest { warehouseId: number; notes: string | null; cellIds: number[] | null; categoryIds: number[] | null; productIds: number[] | null; }
 
 // Stock
-export interface ProductStockDto { productId: number; productName: string; sku: string; unit: string; minStockLevel: number; warehouseId: number; warehouseName: string; totalQuantity: number; isLowStock: boolean; }
+export interface ProductStockDto { productId: number; productName: string; sku: string; unit: string; minStockLevel: number; warehouseId: number; warehouseName: string; totalQty: number; isLowStock: boolean; }
 export interface CellLoadDto { cellId: number; warehouseId: number; cellName: string; maxCapacity: number; currentLoad: number; freeCapacity: number; }
+
+// Reports
+export interface ExpiringBatchDto { batchId: number; productName: string; sku: string; unit: string; expiryDate: string; daysLeft: number; totalQty: number; }
+export interface ExpiredBatchDto { batchId: number; productName: string; sku: string; unit: string; warehouseName: string; cellName: string; expiryDate: string; quantity: number; }
 
 // Dashboard
 export interface DashboardSummary { 
@@ -60,8 +64,8 @@ export interface DashboardSummary {
   warehouseLoads: { warehouseName: string; utilization: number }[]; 
   recentDocuments: { id: number; type: string; status: string; dateCreated: string; createdBy: string; number: string }[]; 
   lowStockItems: any[];
-  expiringSoonBatches: PagedResult<any>;
-  expiredBatches: PagedResult<any>;
+  expiringSoonBatches: PagedResult<ExpiringBatchDto>;
+  expiredBatches: PagedResult<ExpiringBatchDto>; // backend maps to same DTO for simplicity in summary
 }
 
 // Users

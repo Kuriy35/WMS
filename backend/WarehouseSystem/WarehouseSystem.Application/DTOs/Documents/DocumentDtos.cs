@@ -2,7 +2,7 @@ namespace WarehouseSystem.Application.DTOs.Documents;
 
 public record DocumentSummary(
     int Id, string Type, string Status, DateTime DateCreated, DateTime? ClosedAt,
-    string? WarehouseSrc, string? WarehouseDst, string? Counterparty, string CreatedBy);
+    string? WarehouseSrc, string? WarehouseDst, string? Counterparty, string CreatedBy, bool HasShortage = false);
 
 public record DocumentDetailResponse(
     int Id, string Type, string Status, DateTime DateCreated, DateTime? ClosedAt,
@@ -16,7 +16,7 @@ public record DocumentDetailResponse(
 public record DocumentDetailDto(
     int Id, int BatchId, string ProductName, string Sku, string Unit,
     int? CellSrcId, string? CellSrc, int? CellDstId, string? CellDst,
-    decimal Quantity, decimal PricePerUnit);
+    decimal Quantity, decimal PricePerUnit, decimal AvailableQty = 0);
 
 public record DocumentFilter(
     string? Type, string? Status, int? WarehouseId, int? CounterpartyId,

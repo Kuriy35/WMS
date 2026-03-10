@@ -3,9 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { useDocuments, useCompleteDocument, useCancelDocument, useDeleteDocument, useWarehouses } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
 import { format } from 'date-fns';
+import { uk } from 'date-fns/locale';
 import toast from 'react-hot-toast';
 import { 
-  CheckCircle2, Trash2, XCircle, Filter, 
+  CheckCircle2, XCircle, Filter, 
   Search, Plus, FileText, ArrowRight, 
   ArrowLeftRight, Download, Inbox, 
   RefreshCw, ClipboardList, Clock, User, Warehouse,
@@ -13,10 +14,11 @@ import {
   ArrowUpRight, ArrowDownLeft, X, Terminal, 
   Binary, Scan, Fingerprint, MapPinned, Cpu, Boxes, Box,
   ChevronRight, Radio, Laptop, Signal, ShieldAlert,
-  Edit, Trash, Check, Info, Eye, ShieldQuestion
+  Edit, Trash, Check, Info, Eye, ShieldQuestion, AlertCircle
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
+import { extractError } from '../../utils/formatters';
 
 const STATUS_CONFIG: Record<string, { label: string, icon: any, class: string }> = { 
   draft: { label: 'Чернетка', icon: Clock, class: 'badge-warning' }, 
@@ -26,9 +28,10 @@ const STATUS_CONFIG: Record<string, { label: string, icon: any, class: string }>
 
 const TYPE_CONFIG: Record<string, { label: string, icon: any, class: string }> = {
   inbound: { label: 'Прихід', icon: ArrowDownLeft, class: 'text-success' },
-  outbound: { label: 'Розхід', icon: ArrowUpRight, class: 'text-danger' },
+  outbound: { label: 'Відвантаження', icon: ArrowUpRight, class: 'text-danger' },
   transfer: { label: 'Переміщення', icon: ArrowLeftRight, class: 'text-primary' },
-  write_off: { label: 'Списання', icon: X, class: 'text-warning' }
+  write_off: { label: 'Списання', icon: X, class: 'text-warning' },
+  writeoff: { label: 'Списання', icon: X, class: 'text-warning' }
 };
 
 export default function DocumentsPage() {
@@ -63,32 +66,32 @@ export default function DocumentsPage() {
   }, [debouncedSearch, type, status, warehouseId]);
 
   const handleComplete = async (id: number) => {
-    if (!confirm('Виконати фіналізацію цього логістичного протоколу? Ця операція синхронізує рівні запасів у реальному часі.')) return;
+    if (!confirm('Завершити цей документ? Ця операція оновить залишки на складі.')) return;
     try {
       await completeDoc.mutateAsync(id);
-      toast.success('Протокол синхронізовано.');
+      toast.success('Документ завершено.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Не вдалося завершити протокол.');
+      toast.error(extractError(err, 'Не вдалося завершити документ.'));
     }
   };
 
   const handleCancel = async (id: number) => {
-    if (!confirm('Припинити цей логістичний протокол? Скасування документа анулює послідовність транзакцій.')) return;
+    if (!confirm('Скасувати цей складський документ?')) return;
     try {
       await cancelDoc.mutateAsync(id);
-      toast.success('Протокол анульовано.');
+      toast.success('Документ скасовано.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Не вдалося анулювати протокол.');
+      toast.error(extractError(err, 'Не вдалося скасувати документ.'));
     }
   };
 
   const handleDelete = async (id: number) => {
-    if (!confirm('Видалити цей транзакційний запис із логістичного реєстру?')) return;
+    if (!confirm('Видалити цей документ зі списку?')) return;
     try {
       await deleteDoc.mutateAsync(id);
       toast.success('Запис видалено.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.error || 'Не вдалося видалити запис.');
+      toast.error(extractError(err, 'Не вдалося видалити запис.'));
     }
   };
 
@@ -99,27 +102,27 @@ export default function DocumentsPage() {
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Логістичний транзакційний реєстр</h1>
+          <h1 className="page-title" style={{ color: '#1e293b' }}>Список документів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Аудит <strong>{totalCount} стратегічних логістичних протоколів</strong> у ядрі.
+            Всього <strong>{totalCount} документів</strong>.
           </p>
         </div>
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <button className="btn btn-primary" onClick={() => navigate('/documents/new')}>
-            <Plus size={18} /> Почати ініціацію документа
+            <Plus size={18} /> Створити документ
           </button>
         </div>
       </div>
 
       <div className="filter-bar" style={{ marginBottom: '2.5rem', border: '1px solid #e2e8f0' }}>
          <div style={{ flex: 1, minWidth: '250px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Інтелект пошуку</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Пошук документа</label>
             <div style={{ position: 'relative' }}>
               <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input 
                 className="filter-input" 
-                placeholder="ID протоколу або індекс маніфесту..." 
+                placeholder="Введіть номер документа..." 
                 style={{ paddingLeft: '32px', border: '1px solid #e2e8f0' }}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -127,26 +130,26 @@ export default function DocumentsPage() {
             </div>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Клас транзакції</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Тип документа</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={type} onChange={e => setType(e.target.value)}>
               <option value="">Повний спектр</option>
               <option value="inbound">Прихід товарів</option>
-              <option value="outbound">Розхід товарів</option>
+              <option value="outbound">Відвантаження товарів</option>
               <option value="transfer">Міжскладське переміщення</option>
-              <option value="write_off">Списання / Виведення</option>
+              <option value="write_off">Списання</option>
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Стан життєвого циклу</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Статус</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={status} onChange={e => setStatus(e.target.value)}>
               <option value="">Усі стани</option>
-              <option value="draft">Протокол-чернетка</option>
-              <option value="completed">Завершений маніфест</option>
+              <option value="draft">Чернетка</option>
+              <option value="completed">Завершений документ</option>
               <option value="cancelled">Анульований документ</option>
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Логістичний вузол</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Склад</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={warehouseId} onChange={e => setWarehouseId(e.target.value)}>
               <option value="">Глобальна мережа</option>
               {warehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
@@ -179,11 +182,10 @@ export default function DocumentsPage() {
               <table className="table-premium">
                 <thead>
                   <tr>
-                    <th>Класифікація протоколу</th>
-                    <th>Дата синхронізації</th>
-                    <th>Контекст розподілу</th>
-                    <th>Статус життєвого циклу</th>
-                    <th style={{ textAlign: 'right' }}>Управління</th>
+                    <th>Тип</th>
+                    <th>Дата</th>
+                    <th>Статус</th>
+                    <th style={{ textAlign: 'right' }}>Дії</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -200,56 +202,77 @@ export default function DocumentsPage() {
                               <t.icon size={20} />
                             </div>
                             <div>
-                                <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '0.9375rem' }}>{t.label}</div>
-                                <div style={{ fontSize: '0.75rem', color: '#64748b', fontFamily: 'monospace', marginTop: '0.1rem' }}>{doc.number}</div>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, color: '#1e293b', fontSize: '0.9375rem' }}>
+                                   {t.label}
+                                   {doc.type.toLowerCase() === 'write_off' && doc.notes && (() => {
+                                      const m = doc.notes.match(/^(EXP|DMG|INV|DEF|WRT)/);
+                                      if (!m) return null;
+                                      const code = m[1];
+                                      const icon = code === 'DMG' ? '🔴' : code === 'EXP' ? '🟡' : code === 'INV' ? '🔵' : '⚫';
+                                      return (
+                                        <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#f8fafc', padding: '0.1rem 0.4rem', borderRadius: '4px', border: '1px solid #e2e8f0', color: '#64748b' }}>
+                                           {icon} {code}
+                                        </span>
+                                      );
+                                   })()}
+                                </div>
+                                <div style={{ fontSize: '0.75rem', color: '#64748b', fontFamily: 'monospace', marginTop: '0.1rem' }}>{doc.number || doc.id}</div>
                             </div>
                           </div>
                         </td>
                         <td>
                           <div style={{ fontSize: '0.875rem' }}>
-                            {doc.date && !isNaN(new Date(doc.date).getTime()) ? (
-                              <>
-                                <div style={{ fontWeight: 700, color: '#1e293b' }}>{format(new Date(doc.date), 'dd MMM yyyy')}</div>
-                                <div style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '0.1rem' }}>{format(new Date(doc.date), 'HH:mm')}</div>
-                              </>
-                            ) : (
-                              <span style={{ color: '#94a3b8' }}>ОЧІКУЄТЬСЯ</span>
+                            {(() => {
+                              const dateToUse = doc.date || doc.dateCreated;
+                              if (dateToUse && !isNaN(new Date(dateToUse).getTime())) {
+                                const d = new Date(dateToUse);
+                                return (
+                                  <>
+                                    <div style={{ fontWeight: 700, color: '#1e293b' }}>{format(d, 'dd MMMM yyyy', { locale: uk })}</div>
+                                    <div style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '0.1rem' }}>{format(d, 'HH:mm')}</div>
+                                  </>
+                                );
+                              }
+                              return <span style={{ color: '#94a3b8' }}>Не вказано</span>;
+                            })()}
+                          </div>
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', alignItems: 'flex-start' }}>
+                            <span className={`badge ${s.class}`} style={{ gap: '0.5rem', fontWeight: 800, fontSize: '0.65rem' }}>
+                              <s.icon size={12} />
+                              {s.label.toUpperCase()}
+                            </span>
+                            {isDraft && doc.hasShortage && (
+                              <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fecaca', fontWeight: 800, fontSize: '0.6rem', gap: '0.3rem', padding: '0.2rem 0.5rem' }}>
+                                <AlertCircle size={10} /> ОЧІКУЄ ПОПОВНЕННЯ
+                              </span>
                             )}
                           </div>
                         </td>
                         <td>
-                          <div style={{ fontSize: '0.875rem' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 700, color: '#1e293b' }}>
-                                <Warehouse size={14} style={{ color: '#94a3b8' }} /> {doc.warehouseName}
-                            </div>
-                            <div style={{ color: '#64748b', marginTop: '0.2rem', fontSize: '0.8125rem' }}>
-                                {doc.counterpartyName || 'Домен внутрішнього розподілу'}
-                            </div>
-                          </div>
-                        </td>
-                        <td>
-                          <span className={`badge ${s.class}`} style={{ gap: '0.5rem', fontWeight: 800, fontSize: '0.65rem' }}>
-                            <s.icon size={12} />
-                            {s.label.toUpperCase()}
-                          </span>
-                        </td>
-                        <td>
                           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                            <button className="btn btn-ghost" onClick={() => navigate(`/documents/${doc.id}`)} title="Аналіз маніфесту" style={{ color: '#64748b', width: '36px', height: '36px', padding: 0 }}>
+                            <button className="btn btn-ghost" onClick={() => navigate(`/documents/${doc.id}`)} title="Деталі" style={{ color: '#64748b', width: '36px', height: '36px', padding: 0 }}>
                               <Eye size={18} />
                             </button>
                             {isDraft && (
                               <>
-                                <button className="btn btn-ghost" onClick={() => handleComplete(doc.id)} disabled={completeDoc.isPending} title="Синхронізувати протокол" style={{ color: '#10b981', width: '36px', height: '36px', padding: 0 }}>
+                                <button 
+                                  className="btn btn-ghost" 
+                                  onClick={() => handleComplete(doc.id)} 
+                                  disabled={completeDoc.isPending || doc.hasShortage} 
+                                  title={doc.hasShortage ? "Неможливо завершити (нестача товару)" : "Завершити документ"} 
+                                  style={{ color: '#10b981', width: '36px', height: '36px', padding: 0, opacity: doc.hasShortage ? 0.3 : 1, cursor: doc.hasShortage ? 'not-allowed' : 'pointer' }}
+                                >
                                   <CheckCircle2 size={18} />
                                 </button>
-                                <button className="btn btn-ghost" onClick={() => handleCancel(doc.id)} disabled={cancelDoc.isPending} title="Анулювати протокол" style={{ color: '#f59e0b', width: '36px', height: '36px', padding: 0 }}>
+                                <button className="btn btn-ghost" onClick={() => handleCancel(doc.id)} disabled={cancelDoc.isPending} title="Скасувати документ" style={{ color: '#f59e0b', width: '36px', height: '36px', padding: 0 }}>
                                   <XCircle size={18} />
                                 </button>
                               </>
                             )}
                             <button className="btn btn-ghost" onClick={() => handleDelete(doc.id)} disabled={deleteDoc.isPending} title="Видалити запис" style={{ color: '#ef4444', width: '36px', height: '36px', padding: 0 }}>
-                              <Trash2 size={18} />
+                              <Trash size={18} />
                             </button>
                           </div>
                         </td>
@@ -266,9 +289,9 @@ export default function DocumentsPage() {
         ) : (
           <div className="empty-state-container" style={{ padding: '8rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <FileText size={64} style={{ color: '#94a3b8', opacity: 0.15, marginBottom: '2rem' }} />
-            <div style={{ color: '#94a3b8', fontSize: '1.125rem', fontWeight: 600 }}>У активному реєстрі не ідентифіковано жодного логістичного протоколу.</div>
+            <div style={{ color: '#94a3b8', fontSize: '1.125rem', fontWeight: 600 }}>Документів не знайдено.</div>
             <button className="btn btn-primary" onClick={() => navigate('/documents/new')} style={{ marginTop: '2.5rem', padding: '0.75rem 2.5rem' }}>
-              Ініціювати перший протокол
+              Створити перший документ
             </button>
           </div>
         )}

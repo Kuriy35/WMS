@@ -12,12 +12,14 @@ import {
   Binary, Cpu, Boxes, Box, MapPin,
   ChevronRight, Radio, Laptop, Signal, ShieldAlert,
   Edit, Trash, Info, Eye, ShieldQuestion, UserCheck,
-  Server, Lock, Activity, RefreshCw, Key, ArrowLeft, Terminal
+  Server, Lock, Activity, RefreshCw, Key, ArrowLeft, Terminal,
+  Pencil
 } from 'lucide-react';
 import api from '../../api/client';
 import TableFooter from '../../components/TableFooter';
 import TableSkeleton from '../../components/TableSkeleton';
 import { format } from 'date-fns';
+import { extractError } from '../../utils/formatters';
 
 interface InitStatus {
   currentStage: string;
@@ -58,7 +60,7 @@ export default function AdminPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.roleId) return toast.error('Будь ласка, призначте операційну роль.');
+    if (!form.roleId) return toast.error('Будь ласка, оберіть роль.');
     try {
       if (editingUser) {
         await updateUser.mutateAsync({ 
@@ -79,7 +81,7 @@ export default function AdminPage() {
       setEditingUser(null);
       setForm({ username: '', password: '', fullName: '', email: '', roleId: '', phone: '' });
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Послідовність створення не вдалася.');
+      toast.error(extractError(err, 'Не вдалося зберегти користувача.'));
     }
   };
 
@@ -119,16 +121,23 @@ export default function AdminPage() {
   }, [initLoading]);
 
   const handleInitialize = async (source: string | null) => {
-    if (!confirm('CRITICAL WARNING: This will purge the entire database and reset environmental parameters. This action is irreversible. Proceed with initialization?')) return;
+    const msg = source === 'clear' 
+      ? 'Ви впевнені, що хочете ОЧИСТИТИ БД? Це видалить всі документи та товари, але збереже користувачів.'
+      : 'CRITICAL WARNING: This will purge the entire database and reset environmental parameters. This action is irreversible. Proceed with initialization?';
+    if (!confirm(msg)) return;
     setInitLoading(true);
     setInitStatus(null);
     try {
-      const loadParams = source ? `?source=${source}` : '';
-      await api.post(`/admin/load-initial-data${loadParams}`);
-      await api.post('/admin/generate-demo-data');
-      toast.success('Послідовність реініціалізації системи активована.');
+      if (source === 'clear') {
+        await api.post('/admin/clear-db');
+      } else {
+        const loadParams = source ? `?source=${source}` : '';
+        await api.post(`/admin/load-initial-data${loadParams}`);
+        await api.post('/admin/generate-demo-data');
+      }
+      toast.success(source === 'clear' ? 'Базу даних очищено.' : 'Запущено процес скидання системи.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Протокол ініціалізації не вдався.');
+      toast.error(extractError(err, 'Помилка операції.'));
       setInitLoading(false);
     }
   };
@@ -139,7 +148,7 @@ export default function AdminPage() {
       await deleteUser.mutateAsync(id);
       toast.success('Доступ припинено.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не вдалося видалити обліковий запис.');
+      toast.error(extractError(err, 'Не вдалося видалити обліковий запис.'));
     }
   };
 
@@ -168,9 +177,9 @@ export default function AdminPage() {
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Адміністративне управління</h1>
+          <h1 className="page-title" style={{ color: '#1e293b' }}>Керування користувачами</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Управління <strong>{totalCount} авторизованими операторами</strong> в активних просторах імен.
+            Керування доступом для <strong>{totalCount} працівників</strong>.
           </p>
         </div>
         
@@ -191,11 +200,16 @@ export default function AdminPage() {
             value={filterRole} 
             onChange={e => setFilterRole(e.target.value)}
           >
-             <option value="">Повний спектр ролей</option>
-             {roleItems.map((r: any) => <option key={r.id} value={r.name}>{r.name}</option>)}
+             <option value="">Усі ролі</option>
+             {roleItems.map((r: any) => {
+               const ukName = r.name?.toLowerCase() === 'administrator' || r.name?.toLowerCase() === 'admin' ? 'Адміністратор' :
+                              r.name?.toLowerCase() === 'accountant' ? 'Бухгалтер' :
+                              r.name?.toLowerCase() === 'warehouse worker' || r.name?.toLowerCase() === 'worker' || r.name?.toLowerCase() === 'storekeeper' ? 'Комірник' : r.name;
+               return <option key={r.id} value={r.name}>{ukName}</option>;
+             })}
           </select>
-          <button className="btn btn-primary" onClick={() => { setEditingUser(null); setForm({ username: '', password: '', fullName: '', email: '', roleId: '', phone: '' }); setIsModalOpen(true); }}>
-            <Plus size={18} /> Додати оператора
+           <button className="btn btn-primary" onClick={() => { setEditingUser(null); setForm({ username: '', password: '', fullName: '', email: '', roleId: '', phone: '' }); setIsModalOpen(true); }}>
+            <Plus size={18} /> Додати користувача
           </button>
         </div>
       </div>
@@ -213,11 +227,10 @@ export default function AdminPage() {
               )}
               <table className="table-premium">
                 <thead>
-                  <tr>
-                    <th>Оператор (ідентичність та протокол)</th>
-                    <th>Канали зв'язку</th>
-                    <th>Операційна роль</th>
-                    <th>Стан системи</th>
+                   <tr>
+                    <th>Користувач</th>
+                    <th>Пошта</th>
+                    <th>Роль</th>
                     <th style={{ textAlign: 'right' }}>Управління</th>
                   </tr>
                 </thead>
@@ -247,38 +260,31 @@ export default function AdminPage() {
                           )}
                         </div>
                       </td>
-                      <td>
+                       <td>
                         <span className="badge" style={{ 
                           background: u.role?.toLowerCase() === 'admin' ? '#f1f5f9' : '#f0fdf4',
                           color: u.role?.toLowerCase() === 'admin' ? '#475569' : '#15803d',
                           border: u.role?.toLowerCase() === 'admin' ? '1px solid #e2e8f0' : '1px solid #dcfce7',
                           fontWeight: 600
                         }}>
-                          {u.role.toUpperCase()}
+                           {u.role?.toLowerCase() === 'administrator' || u.role?.toLowerCase() === 'admin' ? 'Адміністратор' : 
+                            u.role?.toLowerCase() === 'accountant' ? 'Бухгалтер' : 
+                            u.role?.toLowerCase() === 'warehouse worker' || u.role?.toLowerCase() === 'worker' || u.role?.toLowerCase() === 'storekeeper' ? 'Комірник' : u.role}
                         </span>
                       </td>
-                      <td>
-                        {u.isSystem ? (
-                          <span className="badge" style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #dbeafe', gap: '0.5rem' }}>
-                            <Cpu size={14} /> ЯДРО
-                          </span>
-                        ) : (
-                          <span style={{ fontSize: '0.8125rem', color: '#64748b', fontWeight: 500 }}>Активний слід</span>
-                        )}
-                      </td>
                       <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                          <button className="btn btn-ghost" onClick={() => openEdit(u)} title="Змінити атрибути" style={{ color: '#64748b' }}>
-                            <Edit size={16} />
+                         <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                          <button className="btn btn-ghost" onClick={() => openEdit(u)} title="Редагувати" style={{ color: '#64748b' }}>
+                            <Pencil size={18} />
                           </button>
                           <button 
                             className="btn btn-ghost" 
                             onClick={() => handleDelete(u.id)} 
                             disabled={deleteUser.isPending || u.isSystem || u.id === currentUser?.id}
-                            title="Припинити запис"
+                             title="Видалити"
                             style={{ color: '#ef4444' }}
                           >
-                            <Trash2 size={16} />
+                            <Trash size={18} />
                           </button>
                         </div>
                       </td>
@@ -304,21 +310,24 @@ export default function AdminPage() {
         <section style={{ marginTop: '4rem' }}>
           <div className="card" style={{ padding: '3rem', border: '1px solid #e2e8f0' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2.5rem' }}>
-              <div>
-                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.75rem' }}>
-                    <Database size={24} style={{ color: '#64748b' }} />
-                    <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Низькорівневе скидання системи</h2>
-                 </div>
-                <p style={{ color: '#64748b', fontSize: '1rem' }}>Очистити стан середовища та повторно ініціалізувати основні набори даних для загальносистемної синхронізації.</p>
-              </div>
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <button className="btn btn-ghost" style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#64748b' }} onClick={() => handleInitialize('fallback')} disabled={initLoading}>
-                  <RefreshCw size={18} className={initLoading ? 'spin' : ''} /> Тестовий запуск
-                </button>
-                <button className="btn btn-primary" onClick={() => handleInitialize(null)} disabled={initLoading}>
-                  <PlayCircle size={18} /> Виконати скидання
-                </button>
-              </div>
+               <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.75rem' }}>
+                     <Database size={24} style={{ color: '#64748b' }} />
+                      <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Керування базою даних</h2>
+                  </div>
+                 <p style={{ color: '#64748b', fontSize: '1rem' }}>Оновлення структури та очищення бази даних.</p>
+               </div>
+               <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
+                 <button className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', color: '#64748b' }} onClick={() => handleInitialize('fallback')} disabled={initLoading}>
+                   <RefreshCw size={18} className={initLoading ? 'spin' : ''} style={{ marginRight: '0.5rem' }} /> Запуск з тестовими даними
+                 </button>
+                 <button className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', color: '#ef4444' }} onClick={() => handleInitialize('clear')} disabled={initLoading}>
+                   <Trash2 size={18} style={{ marginRight: '0.5rem' }} /> Очистити БД
+                 </button>
+                 <button className="btn btn-primary" onClick={() => handleInitialize(null)} disabled={initLoading}>
+                   <Database size={18} style={{ marginRight: '0.5rem' }} /> Ініціалізація бази даних з API
+                 </button>
+               </div>
             </div>
             
             {(initLoading || initStatus) && (
@@ -329,8 +338,8 @@ export default function AdminPage() {
                  </div>
                  <div style={{ color: '#f8fafc', fontFamily: 'monospace', fontSize: '0.8125rem', height: '300px', overflowY: 'auto', lineHeight: 1.6 }} ref={terminalContainerRef}>
                     {initStatus?.technicalLogs.map((log, i) => (
-                      <div key={i} style={{ marginBottom: '4px', opacity: i === initStatus.technicalLogs.length - 1 ? 1 : 0.7 }}>
-                        <span style={{ color: 'rgba(255,255,255,0.3)', marginRight: '1rem' }}>{format(new Date(), 'HH:mm:ss')}</span>
+                       <div key={i} style={{ marginBottom: '4px', opacity: i === initStatus.technicalLogs.length - 1 ? 1 : 0.7 }}>
+                        <span style={{ color: 'rgba(255,255,255,0.3)', marginRight: '1rem' }}>{format(new Date(), 'HH:mm:ss')} -</span>
                         <span style={{ color: log.toLowerCase().includes('error') ? '#ef4444' : 'inherit' }}>{log}</span>
                       </div>
                     ))}
@@ -349,18 +358,18 @@ export default function AdminPage() {
                <X size={24} />
             </button>
             <div style={{ marginBottom: '2.5rem' }}>
-               <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>{editingUser ? 'Модифікація оператора' : 'Створення нового користувача'}</h2>
+                <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>{editingUser ? 'Редагувати користувача' : 'Додати користувача'}</h2>
                <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.5rem' }}>Налаштуйте індивідуальні дозволи та облікові дані робочого простору.</p>
             </div>
             
             <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
                <div style={{ gridColumn: editingUser ? 'span 2' : 'auto' }}>
-                <label className="form-label" style={{ color: '#64748b' }}>Ідентифікатор оператора</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.username} disabled={!!editingUser} onChange={e => setForm(f => ({...f, username: e.target.value}))} placeholder="j.doe_ops" />
+                <label className="form-label" style={{ color: '#64748b' }}>Логін</label>
+                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.username} disabled={!!editingUser} onChange={e => setForm(f => ({...f, username: e.target.value}))} placeholder="j.doe" />
               </div>
               {!editingUser && (
                 <div>
-                  <label className="form-label" style={{ color: '#64748b' }}>Ключ шифрування</label>
+                   <label className="form-label" style={{ color: '#64748b' }}>Пароль</label>
                   <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} type="password" required value={form.password} onChange={e => setForm(f => ({...f, password: e.target.value}))} placeholder="••••••••" />
                 </div>
               )}
@@ -373,21 +382,26 @@ export default function AdminPage() {
                 <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} type="email" required value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} placeholder="j.doe@logistics.net" />
               </div>
               <div>
-                 <label className="form-label" style={{ color: '#64748b' }}>Протокольний телефон</label>
+                 <label className="form-label" style={{ color: '#64748b' }}>Телефон</label>
                  <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.phone} onChange={e => setForm(f => ({...f, phone: e.target.value}))} placeholder="+1 (555) 000-0000" />
               </div>
               <div>
-                <label className="form-label" style={{ color: '#64748b' }}>Роль повноважень</label>
+                 <label className="form-label" style={{ color: '#64748b' }}>Роль</label>
                 <select className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.roleId} onChange={e => setForm(f => ({...f, roleId: e.target.value}))}>
-                  <option value="">Визначте ієрархію...</option>
-                  {roleItems.map((r: any) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  <option value="">Оберіть роль</option>
+                  {roleItems.map((r: any) => {
+                    const ukName = r.name?.toLowerCase() === 'administrator' ? 'Адміністратор' :
+                                   r.name?.toLowerCase() === 'accountant' ? 'Бухгалтер' :
+                                   r.name?.toLowerCase() === 'warehouse worker' || r.name?.toLowerCase() === 'worker' || r.name?.toLowerCase() === 'storekeeper' ? 'Комірник' : r.name;
+                    return <option key={r.id} value={r.id}>{ukName}</option>;
+                  })}
                 </select>
               </div>
               
               <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '2rem', gridColumn: 'span 2' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setIsModalOpen(false)}>Скасувати</button>
-                <button className="btn btn-primary" type="submit" disabled={createUser.isPending || updateUser.isPending}>
-                  {editingUser ? 'Застосувати зміни' : 'Виконати створення'}
+                 <button className="btn btn-primary" type="submit" disabled={createUser.isPending || updateUser.isPending}>
+                  {editingUser ? 'Зберегти' : 'Створити'}
                 </button>
               </div>
             </form>

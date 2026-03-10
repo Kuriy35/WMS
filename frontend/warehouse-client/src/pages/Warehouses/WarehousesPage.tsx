@@ -7,12 +7,13 @@ import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
   Trash2, Plus, Search, Filter, Warehouse, 
-  MapPin, User, Layers, Check, X, Edit, Trash,
+  MapPin, User, Layers, Check, X, Pencil, Trash,
   Cpu, Activity, Radio
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
+import { extractError } from '../../utils/formatters';
 
 export default function WarehousesPage() {
   const [search, setSearch] = useState('');
@@ -97,25 +98,25 @@ export default function WarehousesPage() {
       };
       if (editingWarehouse) {
         await updateWarehouse.mutateAsync({ id: editingWarehouse.id, data: payload });
-        toast.success('Характеристики об\'єкта оновлено.');
+        toast.success('Дані складу оновлено.');
       } else {
         await createWarehouse.mutateAsync(payload);
-        toast.success('Логістичний вузол синхронізовано.');
+        toast.success('Склад створено.');
       }
       setIsModalOpen(false);
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Помилка синхронізації об\'єкта.');
+      toast.error(extractError(err, 'Помилка збереження.'));
     }
   };
 
   const handleDelete = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
-    if (!confirm('Виконати видалення цього логістичного вузла? Видалення розподільчого центру призведе до видалення всіх локальних даних секторів.')) return;
+    if (!confirm('Видалити цей склад? Це також видалить усі комірки цього складу.')) return;
     try {
       await deleteWarehouse.mutateAsync(id);
-      toast.success('Логістичний вузол видалено.');
+      toast.success('Склад видалено.');
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Не вдалося видалити вузол.');
+      toast.error(extractError(err, 'Не вдалося видалити склад.'));
     }
   };
 
@@ -123,27 +124,27 @@ export default function WarehousesPage() {
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Директорія логістичних вузлів</h1>
+          <h1 className="page-title" style={{ color: '#1e293b' }}>Список складів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Управління <strong>{totalCount} стратегічними логістичними хабами</strong> на геополітичній території.
+            Управління <strong>{totalCount} складами</strong>.
           </p>
         </div>
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <button className="btn btn-primary" onClick={handleOpenCreate}>
-            <Plus size={18} /> Створити новий об'єкт
+            <Plus size={18} /> Створити склад
           </button>
         </div>
       </div>
 
       <div className="filter-bar" style={{ marginBottom: '2.5rem', border: '1px solid #e2e8f0' }}>
          <div style={{ flex: 1, minWidth: '250px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Інтелектуальний пошук</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Пошук складу</label>
             <div style={{ position: 'relative' }}>
               <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input 
                 className="filter-input" 
-                placeholder="Назва об'єкта або адреса..." 
+                placeholder="Назва або адреса..." 
                 style={{ paddingLeft: '32px', border: '1px solid #e2e8f0' }}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -151,25 +152,25 @@ export default function WarehousesPage() {
             </div>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Геопросторовий район</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Місто</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterCity} onChange={e => setFilterCity(e.target.value)}>
               <option value="">Усі міста</option>
               {cities.map((c: string) => <option key={c} value={c}>{c.toUpperCase()}</option>)}
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Профіль заповненості</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Заповненість</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterOccupancy} onChange={e => setFilterOccupancy(e.target.value)}>
-               <option value="">Усі профілі</option>
+               <option value="">Будь-яка</option>
                <option value="Empty">Вільний (0-10%)</option>
                <option value="Low">Низька (10-40%)</option>
                <option value="Medium">Оптимальна (40-70%)</option>
-               <option value="High">Насичена (70-90%)</option>
+               <option value="High">Середня (70-90%)</option>
                <option value="Full">Повний (90%+)</option>
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
-            <label className="filter-label" style={{ color: '#64748b' }}>Технічний керівник</label>
+            <label className="filter-label" style={{ color: '#64748b' }}>Керівник</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterManagerId} onChange={e => setFilterManagerId(e.target.value)}>
                <option value="">Будь-який персонал</option>
                {storekeepers.map((s: any) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
@@ -206,8 +207,8 @@ export default function WarehousesPage() {
                 else if (occupancy > 70) statusColor = '#f59e0b';
 
                 return (
-                  <div key={w.id} className="card" onClick={() => navigate(`/warehouses/${w.id}`)} style={{ cursor: 'pointer', padding: 0, overflow: 'hidden', border: '1px solid #e2e8f0', transition: 'transform 0.2s ease, box-shadow 0.2s ease' }}>
-                    <div style={{ padding: '2rem' }}>
+                  <div key={w.id} className="card" onClick={() => navigate(`/warehouses/${w.id}`)} style={{ cursor: 'pointer', padding: 0, overflow: 'hidden', border: '1px solid #e2e8f0', transition: 'transform 0.2s ease, box-shadow 0.2s ease', display: 'flex', flexDirection: 'column', height: '100%' }}>
+                    <div style={{ padding: '2rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.75rem' }}>
                         <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
                             <div style={{ width: '56px', height: '56px', borderRadius: '14px', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>
@@ -227,7 +228,7 @@ export default function WarehousesPage() {
 
                       <div style={{ marginBottom: '2rem' }}>
                          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.75rem', alignItems: 'baseline' }}>
-                            <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Рівень заповненості</span>
+                            <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Заповненість</span>
                             <span style={{ fontSize: '0.875rem', fontWeight: 800, color: statusColor }}>{occupancy.toFixed(1)}%</span>
                         </div>
                         <div style={{ height: '8px', background: '#f1f5f9', borderRadius: '4px', overflow: 'hidden' }}>
@@ -240,21 +241,21 @@ export default function WarehousesPage() {
                             <Layers size={20} style={{ color: '#94a3b8' }} />
                             <div>
                                <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Комірки</div>
-                               <div style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#1e293b' }}>{w.cellsCount || 0} одиниць</div>
+                               <div style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#1e293b' }}>{w.cellsCount || 0}</div>
                             </div>
                         </div>
                          <div style={{ padding: '1rem', borderRadius: '12px', background: '#f8fafc', display: 'flex', alignItems: 'center', gap: '1rem', border: '1px solid #f1f5f9' }}>
                             <User size={20} style={{ color: '#94a3b8' }} />
                             <div>
-                               <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Технічний керівник</div>
+                               <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Керівник</div>
                                <div className="truncate" style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#1e293b', maxWidth: '100px' }}>{w.managerName?.split(' ')[0] || 'Не призначено'}</div>
                             </div>
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '1rem' }}>
-                        <button className="btn btn-primary" style={{ flex: 1, height: '44px', fontWeight: 700 }} onClick={() => navigate(`/warehouses/${w.id}`)}>Увійти до об'єкта</button>
-                        <button className="btn btn-ghost" onClick={(e) => handleOpenEdit(e, w)} style={{ width: '44px', height: '44px', padding: 0, color: '#64748b', border: '1px solid #e2e8f0' }}><Edit size={18} /></button>
+                      <div style={{ display: 'flex', gap: '1rem', marginTop: 'auto' }}>
+                        <button className="btn btn-primary" style={{ flex: 1, height: '44px', fontWeight: 700 }} onClick={() => navigate(`/warehouses/${w.id}`)}>Детальніше</button>
+                        <button className="btn btn-ghost" onClick={(e) => handleOpenEdit(e, w)} style={{ width: '44px', height: '44px', padding: 0, color: '#64748b', border: '1px solid #e2e8f0' }}><Pencil size={18} /></button>
                         <button className="btn btn-ghost" onClick={(e) => handleDelete(e, w.id)} disabled={deleteWarehouse.isPending} style={{ width: '44px', height: '44px', padding: 0, color: '#dc2626', border: '1px solid #fee2e2' }}><Trash size={18} /></button>
                       </div>
                     </div>
@@ -269,9 +270,9 @@ export default function WarehousesPage() {
         ) : (
            <div className="card" style={{ padding: '8rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #e2e8f0', background: 'transparent' }}>
             <Warehouse size={64} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '2rem' }} />
-            <div style={{ color: '#94a3b8', fontSize: '1.125rem', fontWeight: 600 }}>У логістичному ядрі не виявлено жодного центру розподілу.</div>
+            <div style={{ color: '#94a3b8', fontSize: '1.125rem', fontWeight: 600 }}>Складів не знайдено.</div>
             <button className="btn btn-primary" onClick={handleOpenCreate} style={{ marginTop: '2.5rem', padding: '0.75rem 2.5rem' }}>
-              Додати перший об'єкт
+              Додати склад
             </button>
           </div>
         )}
@@ -282,16 +283,16 @@ export default function WarehousesPage() {
           <div className="card" style={{ width: '100%', maxWidth: '550px', padding: '3rem', background: '#fff', border: '1px solid #e2e8f0', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.15)' }}>
              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
                <div>
-                  <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>{editingWarehouse ? 'Редагування об\'єкта' : 'Створення об\'єкта'}</h2>
-                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Налаштуйте параметри логістичного вузла та відповідальність.</p>
+                  <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>{editingWarehouse ? 'Редагувати склад' : 'Додати склад'}</h2>
+                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Налаштуйте параметри складу та відповідальність.</p>
                </div>
                <button onClick={() => setIsModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8' }}><X size={24} /></button>
             </div>
             
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
               <div>
-                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Назва об'єкта</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} placeholder="напр. Північний хаб, Термінал Альфа-7" />
+                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Назва складу</label>
+                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} placeholder="напр. Головний склад, Склад №1" />
               </div>
               
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
@@ -300,29 +301,28 @@ export default function WarehousesPage() {
                   <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.city} onChange={e => setForm(f => ({...f, city: e.target.value}))} placeholder="Назва міста" />
                 </div>
                  <div>
-                  <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Проектна місткість (м³)</label>
+                  <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Загальна місткість (м³)</label>
                   <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} type="number" readOnly required value={form.totalCapacity} placeholder="Розраховується автоматично..." />
-                  <p style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.4rem' }}>Автоматично розраховується на основі комірок.</p>
+                  <p style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.4rem' }}>Автоматично розраховується на основі доданих комірок.</p>
                 </div>
               </div>
 
               <div>
-                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Фізична адреса</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.address} onChange={e => setForm(f => ({...f, address: e.target.value}))} placeholder="Адреса об'єкта..." />
+                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Адреса</label>
+                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.address} onChange={e => setForm(f => ({...f, address: e.target.value}))} placeholder="Введіть адресу..." />
               </div>
 
               <div>
-                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Технічне керівництво</label>
+                <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Керівник</label>
                 <select className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.managerId} onChange={e => setForm(f => ({...f, managerId: e.target.value}))}>
                   <option value="">Статус: Не призначено</option>
                   {storekeepers.map((s: any) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
                 </select>
               </div>
-              
               <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setIsModalOpen(false)}>Скасувати</button>
                 <button className="btn btn-primary" type="submit" style={{ padding: '0 2.5rem' }} disabled={createWarehouse.isPending || updateWarehouse.isPending}>
-                   {createWarehouse.isPending || updateWarehouse.isPending ? 'Запис...' : (editingWarehouse ? 'Зберегти зміни' : 'Зареєструвати')}
+                   {createWarehouse.isPending || updateWarehouse.isPending ? 'Збереження...' : (editingWarehouse ? 'Зберегти зміни' : 'Створити склад')}
                 </button>
               </div>
             </form>

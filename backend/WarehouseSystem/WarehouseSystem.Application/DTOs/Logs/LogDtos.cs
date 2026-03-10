@@ -15,7 +15,7 @@ public record LogItemDto(
 
 public record LogListResponse(
     IEnumerable<LogItemDto> Items,
-    int Total,
+    int TotalCount,
     int Page,
     int PageSize);
 
