@@ -132,17 +132,17 @@ public class DataInitializationService : IDataInitializationService
     {
         int categoriesLoaded = 0;
         int productsLoaded = 0;
-        int counterpartiesLoaded = 0;
-        int batchesLoaded = 0;
 
         try
         {
             InitProgress.Start();
             InitProgress.SetStage("Resetting-Database");
             // Clear in correct FK order using TRUNCATE CASCADE to reset identities
-            var tables = new[] { "document_detail", "document", "stock", "inventory_line", "inventory", "batch", "product", "category", "counterparty" };
+            var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "product", "category", "storage_cell", "warehouse", "counterparty" };
             var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
             await _context.Database.ExecuteSqlRawAsync(truncateSql);
+            // Clear non-admin users
+            await _context.Database.ExecuteSqlRawAsync("DELETE FROM app_user WHERE username NOT IN ('admin')");
             InitProgress.Log("[DataLoader]-Cleared-existing-data-using-TRUNCATE-CASCADE.");
 
             InitProgress.SetStage("Fetching-API-Data");
@@ -153,10 +153,7 @@ public class DataInitializationService : IDataInitializationService
             categoriesLoaded = cats;
             productsLoaded = prods;
 
-            counterpartiesLoaded = await GenerateCounterpartiesAsync();
-            
-            InitProgress.SetStage("Generating-Stock-Batches");
-            batchesLoaded = await GenerateBaseBatchesAsync(adminUserId);
+            InitProgress.Complete();
 
             return new
             {
@@ -164,9 +161,7 @@ public class DataInitializationService : IDataInitializationService
                 {
                     categories = categoriesLoaded,
                     products = productsLoaded,
-                    requestCount = _requestCount, // Telemetry included
-                    counterparties = counterpartiesLoaded,
-                    batches = batchesLoaded,
+                    requestCount = _requestCount,
                     source = actualSource,
                     apiError = apiError
                 }
@@ -181,45 +176,81 @@ public class DataInitializationService : IDataInitializationService
 
     public async Task<object> GenerateDemoDataAsync(int adminUserId)
     {
-        int warehousesAdded = 0;
-        int cellsAdded = 0;
-        int usersAdded = 0;
-        int batchesAdded = 0;
-        int docsAdded = 0;
+        int usersAdded = 0, warehousesAdded = 0, cellsAdded = 0, cpAdded = 0;
+        int inboundDocs = 0, outboundDocs = 0, transferDocs = 0, writeOffDocs = 0, draftDocs = 0;
         int inventoriesAdded = 0;
 
         try
         {
+            InitProgress.Start();
+
+            // Step 1: Clear dynamic data (products/categories preserved from Phase 1)
+            InitProgress.SetStage("Clearing-Dynamic-Data");
             await ClearDynamicDataAsync();
             InitProgress.Log("[Status]-Cleaning-existing-demo-data...-done");
 
+            // Step 2-3: Roles + Users
+            InitProgress.SetStage("Generating-Users");
             usersAdded = await GenerateUsersAsync();
             InitProgress.Log($"[Status]-Generating-users...-done-({usersAdded})");
 
-            // Look up the actual admin ID (it might not be the one passed in if things were cleared)
             var adminUser = await _context.Users.FirstOrDefaultAsync(u => u.Username == "admin");
             if (adminUser == null) throw new Exception("Admin user not found after GenerateUsersAsync!");
             int actualAdminId = adminUser.Id;
 
+            // Step 4-5: Warehouses + Cells
+            InitProgress.SetStage("Generating-Warehouses");
             var (w, c) = await GenerateWarehousesAndCellsAsync();
-            warehousesAdded = w;
-            cellsAdded = c;
+            warehousesAdded = w; cellsAdded = c;
             InitProgress.Log($"[Status]-Generating-warehouses...-done-({w}-warehouses,-{c}-cells)");
 
-            int cpAdded = await GenerateCounterpartiesAsync();
+            // Step 6: Counterparties (30 supplier, 20 customer)
+            InitProgress.SetStage("Generating-Counterparties");
+            cpAdded = await GenerateCounterpartiesAsync();
             InitProgress.Log($"[Status]-Generating-counterparties...-done-({cpAdded})");
 
-            batchesAdded = await GenerateAdditionalBatchesAsync();
+            // Step 7: Fetch products already loaded by Phase 1
+            var allProducts = await _context.Products.ToListAsync();
+            if (!allProducts.Any()) throw new Exception("No products found! Run load-initial-data first.");
+            InitProgress.Log($"[Status]-Found-{allProducts.Count}-products-from-Phase-1");
 
-            int stockAdded = await DistributeInitialStockAsync();
-            InitProgress.Log($"[Status]-Generating-stock...-done-({stockAdded})");
+            // Step 8: Assign products to suppliers (in-memory only)
+            var suppliers = await _context.Counterparties.Where(cp => cp.Type == CounterpartyType.Supplier).OrderBy(cp => cp.Id).ToListAsync();
+            var customers = await _context.Counterparties.Where(cp => cp.Type == CounterpartyType.Customer).OrderBy(cp => cp.Id).ToListAsync();
+            var supplierProducts = AssignProductsToSuppliers(allProducts, suppliers);
+            InitProgress.Log($"[Status]-Assigned-products-to-{suppliers.Count}-suppliers");
 
-            docsAdded = await GenerateDocumentsAsync(actualAdminId);
-            InitProgress.Log($"[Status]-Generating-documents...-done-({docsAdded})");
+            // Step 9-10: Generate inbound documents (creates batches + stock via trigger)
+            InitProgress.SetStage("Generating-Inbound-Documents");
+            var warehouses = await _context.Warehouses.ToListAsync();
+            var allCells = await _context.StorageCells.ToListAsync();
+            inboundDocs = await GenerateInboundDocumentsAsync(actualAdminId, suppliers, supplierProducts, warehouses, allCells, 40);
+            InitProgress.Log($"[Status]-Inbound-documents...-done-({inboundDocs})");
 
-            InitProgress.SetStage("Finalizing-Documents");
+            // Step 11: Outbound documents (check stock first)
+            InitProgress.SetStage("Generating-Outbound-Documents");
+            outboundDocs = await GenerateOutboundDocumentsAsync(actualAdminId, customers, warehouses, 25);
+            InitProgress.Log($"[Status]-Outbound-documents...-done-({outboundDocs})");
+
+            // Step 12: Transfer documents
+            InitProgress.SetStage("Generating-Transfer-Documents");
+            transferDocs = await GenerateTransferDocumentsAsync(actualAdminId, warehouses, allCells, 8);
+            InitProgress.Log($"[Status]-Transfer-documents...-done-({transferDocs})");
+
+            // Step 13: Write-off documents
+            InitProgress.SetStage("Generating-WriteOff-Documents");
+            writeOffDocs = await GenerateWriteOffDocumentsAsync(actualAdminId, warehouses, 5);
+            InitProgress.Log($"[Status]-Write-off-documents...-done-({writeOffDocs})");
+
+            // Draft documents
+            InitProgress.SetStage("Generating-Draft-Documents");
+            draftDocs = await GenerateDraftDocumentsAsync(actualAdminId, suppliers, supplierProducts, warehouses, allCells, 5);
+            InitProgress.Log($"[Status]-Draft-documents...-done-({draftDocs})");
+
+            // Step 14: Inventories
+            InitProgress.SetStage("Generating-Inventories");
             inventoriesAdded = await GenerateInventoriesAsync(actualAdminId);
-            InitProgress.Log($"[Status]-Generating-inventories...-done-({inventoriesAdded})");
+            InitProgress.Log($"[Status]-Inventories...-done-({inventoriesAdded})");
 
             InitProgress.Complete();
 
@@ -230,8 +261,12 @@ public class DataInitializationService : IDataInitializationService
                     warehouses = warehousesAdded,
                     cells = cellsAdded,
                     users = usersAdded,
-                    batches = batchesAdded,
-                    documents = docsAdded,
+                    counterparties = cpAdded,
+                    inboundDocuments = inboundDocs,
+                    outboundDocuments = outboundDocs,
+                    transferDocuments = transferDocs,
+                    writeOffDocuments = writeOffDocs,
+                    draftDocuments = draftDocs,
                     inventories = inventoriesAdded
                 }
             };
@@ -783,38 +818,6 @@ public class DataInitializationService : IDataInitializationService
         return added;
     }
 
-    private async Task<int> GenerateBaseBatchesAsync(int adminUserId)
-    {
-        // Only generate if none exist to make it idempotent
-        if (await _context.Batches.AnyAsync()) return 0;
-
-        int added = 0;
-        var products = await _context.Products.ToListAsync();
-
-        foreach (var p in products)
-        {
-            // Base batches: 1 per product initially purely to satisfy "1000 external records" rule
-            decimal price = p.CategoryId > 10 ? _rnd.Next(50, 500) : _rnd.Next(10, 100);
-            
-            // Randomize Expiry Dates: 20% critical (1-30 days), 30% near-term (30-90 days), 50% normal (90-730 days)
-            int chance = _rnd.Next(100);
-            int addDays = chance < 20 ? _rnd.Next(1, 30) : (chance < 50 ? _rnd.Next(30, 90) : _rnd.Next(90, 730));
-
-            _context.Batches.Add(new Batch
-            {
-                ProductId = p.Id,
-                PurchasePrice = price,
-                ManufactureDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-_rnd.Next(30, 180))),
-                ExpiryDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(addDays)),
-                CreatedAt = DateTime.UtcNow
-            });
-            added++;
-        }
-
-        await _context.SaveChangesAsync();
-        return added;
-    }
-
     private class ExternalProduct
     {
         public string Name { get; set; } = default!;
@@ -1080,343 +1083,268 @@ public class DataInitializationService : IDataInitializationService
         return added;
     }
 
-    private async Task<int> GenerateAdditionalBatchesAsync()
+    // ═══════════════════════════════════════════════════════════════════════
+    // CONSISTENT DATA GENERATION METHODS (Phase 2)
+    // All methods reference only entities that exist in the database.
+    // ═══════════════════════════════════════════════════════════════════════
+
+    /// <summary>
+    /// Rule 1: Assign products to suppliers via round-robin (seed=42 for reproducibility).
+    /// In-memory only — no schema change.
+    /// </summary>
+    private Dictionary<int, List<Product>> AssignProductsToSuppliers(List<Product> products, List<Counterparty> suppliers)
     {
-        // Add 1-3 more batches per product
-        int added = 0;
-        var products = await _context.Products.ToListAsync();
+        var result = new Dictionary<int, List<Product>>();
+        foreach (var s in suppliers)
+            result[s.Id] = new List<Product>();
 
-        foreach (var p in products)
+        // Shuffle products with seed for reproducibility
+        var shuffled = products.OrderBy(_ => _rnd.Next()).ToList();
+        for (int i = 0; i < shuffled.Count; i++)
         {
-            int extra = _rnd.Next(1, 4);
-            decimal basePrice = p.CategoryId > 10 ? _rnd.Next(50, 500) : _rnd.Next(10, 100);
-
-            for (int i = 0; i < extra; i++)
-            {
-                DateTime expiry;
-                int r = _rnd.Next(100);
-                if (r < 30) expiry = DateTime.UtcNow.AddDays(_rnd.Next(31, 60)); // 30% expiring 31-60 days
-                else if (r < 50) expiry = DateTime.UtcNow.AddDays(_rnd.Next(7, 30)); // 20% expiring < 30 days
-                else expiry = DateTime.UtcNow.AddDays(_rnd.Next(180, 500)); // 50% > 6 months
-
-                _context.Batches.Add(new Batch
-                {
-                    ProductId = p.Id,
-                    PurchasePrice = basePrice * (decimal)(1 + (_rnd.NextDouble() * 0.2 - 0.1)), // +/- 10%
-                    ManufactureDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-_rnd.Next(30, 180))),
-                    ExpiryDate = DateOnly.FromDateTime(expiry),
-                    CreatedAt = DateTime.UtcNow
-                });
-                added++;
-            }
+            var supplier = suppliers[i % suppliers.Count];
+            result[supplier.Id].Add(shuffled[i]);
         }
-        await _context.SaveChangesAsync();
-        return added;
+
+        return result;
     }
 
-    private async Task<int> DistributeInitialStockAsync()
+    /// <summary>
+    /// Rule 2+4+3: Generate inbound documents. Each creates batches (via DocumentService) 
+    /// and stock (via trg_update_stock trigger on completion).
+    /// </summary>
+    private async Task<int> GenerateInboundDocumentsAsync(
+        int adminUserId, List<Counterparty> suppliers,
+        Dictionary<int, List<Product>> supplierProducts,
+        List<Warehouse> warehouses, List<StorageCell> allCells, int count)
     {
-        int stocksAdded = 0;
-        
-        var batches = await _context.Batches.Include(b => b.Product).ToListAsync();
-        var cells = await _context.StorageCells.ToListAsync();
-
-        if (cells.Count == 0 || batches.Count == 0) return 0;
-
-        var cellVolumes = cells.ToDictionary(c => c.Id, c => 0m);
-
-        var existingStocks = await _context.Stocks.Include(s => s.Batch).ThenInclude(b => b.Product).ToListAsync();
-        foreach (var s in existingStocks)
-        {
-            if (cellVolumes.ContainsKey(s.CellId))
-                cellVolumes[s.CellId] += s.Quantity * s.Batch.Product.UnitVolume;
-        }
-
-        // Implement tiered placement algorithm
-        int totalCells = cells.Count;
-        var randomizedCells = cells.OrderBy(c => _rnd.Next()).ToList();
-        
-        int emptyCount = (int)(totalCells * 0.10);
-        int lowCount = (int)(totalCells * 0.20);
-        int normalCount = (int)(totalCells * 0.40);
-        int highCount = totalCells - emptyCount - lowCount - normalCount;
-        
-        var cellTargets = new Dictionary<int, decimal>();
-        int currentIdx = 0;
-        
-        for (int i = 0; i < emptyCount && currentIdx < totalCells; i++, currentIdx++) 
-            cellTargets[randomizedCells[currentIdx].Id] = 0m;
-        
-        for (int i = 0; i < lowCount && currentIdx < totalCells; i++, currentIdx++) 
-            cellTargets[randomizedCells[currentIdx].Id] = randomizedCells[currentIdx].MaxCapacity * (decimal)(_rnd.NextDouble() * 0.10 + 0.05); // 5-15%
-            
-        for (int i = 0; i < normalCount && currentIdx < totalCells; i++, currentIdx++) 
-            cellTargets[randomizedCells[currentIdx].Id] = randomizedCells[currentIdx].MaxCapacity * (decimal)(_rnd.NextDouble() * 0.30 + 0.30); // 30-60%
-            
-        for (int i = 0; i < highCount && currentIdx < totalCells; i++, currentIdx++) 
-            cellTargets[randomizedCells[currentIdx].Id] = randomizedCells[currentIdx].MaxCapacity * (decimal)(_rnd.NextDouble() * 0.20 + 0.70); // 70-90%
-
-        var validCells = randomizedCells.Where(c => cellTargets[c.Id] > 0).ToList();
-        if (validCells.Count == 0) return 0;
-
-        int numLowStock = Math.Max(1, (int)(batches.Count * 0.15)); // Target 15% items <= min stock
-        var randomizedBatches = batches.OrderBy(b => _rnd.Next()).ToList();
-        var lowStockBatches = new HashSet<int>(randomizedBatches.Take(numLowStock).Select(b => b.Id));
-
-        foreach (var b in randomizedBatches)
-        {
-            var targetCell = validCells[_rnd.Next(validCells.Count)];
-            decimal maxVolForCell = cellTargets[targetCell.Id];
-            decimal currentVol = cellVolumes[targetCell.Id];
-
-            if (currentVol >= maxVolForCell) continue; // Already met target
-
-            int minQty = (int)b.Product.MinStockLevel + 1;
-            int maxQty = Math.Max(minQty + 50, 300);
-
-            int qty = lowStockBatches.Contains(b.Id) 
-                      ? _rnd.Next(0, (int)Math.Max(2, b.Product.MinStockLevel))
-                      : _rnd.Next(minQty, maxQty);
-
-            if (qty <= 0) continue;
-
-            decimal volToAdd = qty * b.Product.UnitVolume;
-            if (currentVol + volToAdd > maxVolForCell)
-            {
-                decimal availableVol = maxVolForCell - currentVol;
-                if (availableVol <= 0) continue;
-                
-                qty = (int)Math.Floor(availableVol / b.Product.UnitVolume);
-                if (qty <= 0) continue;
-                volToAdd = qty * b.Product.UnitVolume;
-            }
-
-            if (!existingStocks.Any(es => es.BatchId == b.Id && es.CellId == targetCell.Id))
-            {
-                _context.Stocks.Add(new Stock
-                {
-                    BatchId = b.Id,
-                    CellId = targetCell.Id,
-                    Quantity = qty,
-                    UpdatedAt = DateTime.UtcNow
-                });
-                stocksAdded++;
-                cellVolumes[targetCell.Id] += volToAdd;
-            }
-        }
-
-        await _context.SaveChangesAsync();
-        return stocksAdded;
-    }
-
-    private async Task<int> GenerateDocumentsAsync(int adminUserId)
-    {
-        var existingCount = await _context.Documents.CountAsync();
-        if (existingCount >= 83) return 0;
-        
         int docsAdded = 0;
 
-        var counterparties = await _context.Counterparties.ToListAsync();
-        var suppliers = counterparties.Where(c => c.Type == CounterpartyType.Supplier).ToList();
-        var customers = counterparties.Where(c => c.Type == CounterpartyType.Customer).ToList();
-        var warehouses = await _context.Warehouses.ToListAsync();
-        var batches = await _context.Batches.Include(b => b.Product).ToListAsync();
-        var allCells = await _context.StorageCells.ToListAsync();
-
-        if (!suppliers.Any() || !warehouses.Any() || !batches.Any() || !customers.Any()) return 0;
-
-        int inboundsNeeded = Math.Max(0, 40 - await _context.Documents.CountAsync(d => d.Type == DocumentType.Inbound && d.Status == DocumentStatus.Completed));
-        int outboundsNeeded = Math.Max(0, 25 - await _context.Documents.CountAsync(d => d.Type == DocumentType.Outbound && d.Status == DocumentStatus.Completed));
-        int transfersNeeded = Math.Max(0, 8 - await _context.Documents.CountAsync(d => d.Type == DocumentType.Transfer && d.Status == DocumentStatus.Completed));
-        int writeoffsNeeded = Math.Max(0, 5 - await _context.Documents.CountAsync(d => d.Type == DocumentType.WriteOff && d.Status == DocumentStatus.Completed));
-        int draftsNeeded = Math.Max(0, 5 - await _context.Documents.CountAsync(d => d.Status == DocumentStatus.Draft));
-
-        for (int i = 0; i < inboundsNeeded; i++)
+        // Track pending volume per cell to avoid overloading
+        var cellUsedVolume = new Dictionary<int, decimal>();
+        foreach (var cell in allCells)
         {
-            var wDst = warehouses[_rnd.Next(warehouses.Count)];
+            var currentStocks = await _context.Stocks
+                .Include(s => s.Batch).ThenInclude(b => b.Product)
+                .Where(s => s.CellId == cell.Id).ToListAsync();
+            cellUsedVolume[cell.Id] = currentStocks.Sum(s => s.Quantity * s.Batch.Product.UnitVolume);
+        }
+
+        for (int i = 0; i < count; i++)
+        {
             var supplier = suppliers[_rnd.Next(suppliers.Count)];
+            var productsForSupplier = supplierProducts[supplier.Id];
+            if (!productsForSupplier.Any()) continue;
+
+            var wDst = warehouses[_rnd.Next(warehouses.Count)];
+            var warehouseCells = allCells.Where(c => c.WarehouseId == wDst.Id).ToList();
+            if (!warehouseCells.Any()) continue;
+
             var date = DateTime.UtcNow.AddDays(-_rnd.Next(1, 90));
-
             var validDetails = new List<InboundDetailRequest>();
-            var pendingVolumes = new Dictionary<int, decimal>();
-            
-            foreach (var _ in Enumerable.Range(0, _rnd.Next(2, 7)))
-            {
-                var b = batches[_rnd.Next(batches.Count)];
-                var cells = allCells.Where(c => c.WarehouseId == wDst.Id).ToList();
-                
-                int qty = _rnd.Next(1, 10);
-                decimal volNeeded = qty * b.Product.UnitVolume;
 
-                StorageCell? cDst = null;
-                var shuffledCells = cells.OrderBy(x => _rnd.Next()).ToList();
-                
-                // Retry logic: Find first cell in warehouse that has enough space
-                foreach (var c in shuffledCells)
+            int linesCount = _rnd.Next(2, 7);
+            for (int j = 0; j < linesCount; j++)
+            {
+                var product = productsForSupplier[_rnd.Next(productsForSupplier.Count)];
+                int qty = _rnd.Next(5, 50);
+                decimal price = product.CategoryId > 10 ? _rnd.Next(50, 500) : _rnd.Next(10, 100);
+                decimal volNeeded = qty * product.UnitVolume;
+
+                // Expiry distribution: 20% critical, 30% near-term, 50% normal
+                int chance = _rnd.Next(100);
+                int expDays = chance < 20 ? _rnd.Next(1, 30) : (chance < 50 ? _rnd.Next(30, 90) : _rnd.Next(90, 730));
+
+                // Find cell in destination warehouse with capacity
+                StorageCell? targetCell = null;
+                foreach (var c in warehouseCells.OrderBy(_ => _rnd.Next()))
                 {
-                    var currentCellStocks = await _context.Stocks.Include(s => s.Batch).ThenInclude(st => st.Product).Where(s => s.CellId == c.Id).ToListAsync();
-                    decimal currentVol = currentCellStocks.Sum(s => s.Quantity * s.Batch.Product.UnitVolume);
-                    decimal pendingVol = pendingVolumes.ContainsKey(c.Id) ? pendingVolumes[c.Id] : 0m;
-                    
-                    if (currentVol + pendingVol + volNeeded <= c.MaxCapacity * 0.85m)
+                    decimal used = cellUsedVolume.GetValueOrDefault(c.Id, 0m);
+                    if (used + volNeeded <= c.MaxCapacity * 0.85m)
                     {
-                        cDst = c;
+                        targetCell = c;
                         break;
                     }
                 }
 
-                if (cDst != null)
-                {
-                    if (!pendingVolumes.ContainsKey(cDst.Id)) pendingVolumes[cDst.Id] = 0;
-                    pendingVolumes[cDst.Id] += volNeeded;
+                if (targetCell == null) continue;
 
-                    int chance = _rnd.Next(100);
-                    int expDays = chance < 20 ? _rnd.Next(1, 30) : (chance < 50 ? _rnd.Next(30, 90) : _rnd.Next(90, 730));
+                cellUsedVolume[targetCell.Id] = cellUsedVolume.GetValueOrDefault(targetCell.Id, 0m) + volNeeded;
 
-                    validDetails.Add(new InboundDetailRequest(
-                        b.ProductId,
-                        b.PurchasePrice,
-                        DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-_rnd.Next(30, 180))),
-                        DateOnly.FromDateTime(DateTime.UtcNow.AddDays(expDays)),
-                        cDst.Id,
-                        qty
-                    ));
-                }
-                else
-                {
-                    Console.WriteLine($"Skipping specific inbound detail: no cell in warehouse {wDst.Id} can hold volume {volNeeded}.");
-                    continue;
-                }
+                validDetails.Add(new InboundDetailRequest(
+                    product.Id,
+                    price,
+                    DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-_rnd.Next(30, 180))),
+                    DateOnly.FromDateTime(DateTime.UtcNow.AddDays(expDays)),
+                    targetCell.Id,
+                    qty
+                ));
             }
 
-            if (!validDetails.Any()) {
-                continue;
-            }
+            if (!validDetails.Any()) continue;
 
-            var genDocReq = new WarehouseSystem.Application.DTOs.Documents.CreateDocumentRequest(
+            var docReq = new CreateDocumentRequest(
                 Type: "inbound",
                 WarehouseSrcId: null,
                 WarehouseDstId: wDst.Id,
                 CounterpartyId: supplier.Id,
-                Notes: $"Auto-generated inbound {Guid.NewGuid().ToString().Substring(0, 4)}",
+                Notes: $"Auto-generated inbound {Guid.NewGuid().ToString()[..4]}",
                 Details: new List<CreateDetailRequest>(),
                 InboundDetails: validDetails
             );
 
             try
             {
-                var docId = await _documentService.CreateAsync(genDocReq, adminUserId);
-                await _context.Database.ExecuteSqlRawAsync($"UPDATE document SET date_created = {{0}} WHERE id = {{1}}", date, docId);
+                var docId = await _documentService.CreateAsync(docReq, adminUserId);
+                await _context.Database.ExecuteSqlRawAsync(
+                    $"UPDATE document SET date_created = {{0}} WHERE id = {{1}}", date, docId);
                 await _documentService.CompleteAsync(docId, adminUserId);
                 docsAdded++;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Skipping inbound document generation failure: {ex.Message}");
+                Console.WriteLine($"[SKIP] Inbound doc failed: {ex.Message}");
             }
+            _context.ChangeTracker.Clear();
         }
 
-        for (int i = 0; i < outboundsNeeded; i++)
+        return docsAdded;
+    }
+
+    /// <summary>
+    /// Rule 5: Outbound documents — check stock before each document.
+    /// </summary>
+    private async Task<int> GenerateOutboundDocumentsAsync(
+        int adminUserId, List<Counterparty> customers,
+        List<Warehouse> warehouses, int count)
+    {
+        int docsAdded = 0;
+
+        for (int i = 0; i < count; i++)
         {
-            var stocks = await _context.Stocks.Include(s => s.Cell).Include(s => s.Batch).Where(s => s.Quantity > 5).ToListAsync();
-            if(!stocks.Any()) break;
+            // Query current stock with quantity > 5
+            var stocks = await _context.Stocks
+                .Include(s => s.Cell)
+                .Include(s => s.Batch)
+                .Where(s => s.Quantity > 5)
+                .ToListAsync();
+            if (!stocks.Any()) break;
 
-            var stocksToUse = stocks.OrderBy(x => _rnd.Next()).Take(_rnd.Next(2, 7)).ToList();
-            var firstStock = stocksToUse.First();
             var customer = customers[_rnd.Next(customers.Count)];
-            var date = DateTime.UtcNow.AddDays(-_rnd.Next(1, 45));
 
+            // Group stocks by warehouse and pick one warehouse
+            var stocksByWarehouse = stocks.GroupBy(s => s.Cell.WarehouseId).ToList();
+            var warehouseGroup = stocksByWarehouse[_rnd.Next(stocksByWarehouse.Count)];
+            int warehouseId = warehouseGroup.Key;
+            var warehouseStocks = warehouseGroup.ToList();
+
+            var date = DateTime.UtcNow.AddDays(-_rnd.Next(1, 45));
             var details = new List<CreateDetailRequest>();
+            int linesCount = Math.Min(_rnd.Next(2, 6), warehouseStocks.Count);
+            var selectedStocks = warehouseStocks.OrderBy(_ => _rnd.Next()).Take(linesCount).ToList();
+
             bool skipDoc = false;
-            foreach (var s in stocksToUse)
+            foreach (var s in selectedStocks)
             {
-                int qty = _rnd.Next(1, (int)s.Quantity);
-                
-                var currentStock = await _context.Stocks.FirstOrDefaultAsync(st => st.BatchId == s.BatchId && st.CellId == s.CellId);
-                if (currentStock == null || currentStock.Quantity < qty)
-                {
-                    Console.WriteLine($"Skipping outbound doc: insufficient stock for batch {s.BatchId} in cell {s.CellId}");
-                    skipDoc = true;
-                    break;
-                }
-                
+                // Re-check current stock to avoid race conditions
+                var currentStock = await _context.Stocks
+                    .FirstOrDefaultAsync(st => st.BatchId == s.BatchId && st.CellId == s.CellId);
+                if (currentStock == null || currentStock.Quantity < 2) { skipDoc = true; break; }
+
+                int qty = _rnd.Next(1, Math.Max(2, (int)Math.Min(currentStock.Quantity, 10)));
+                if (qty > currentStock.Quantity) qty = (int)currentStock.Quantity;
+                if (qty <= 0) { skipDoc = true; break; }
+
                 details.Add(new CreateDetailRequest(
-                    s.BatchId,
-                    s.CellId,
-                    null,
-                    qty,
-                    s.Batch.PurchasePrice * 1.3m
+                    s.BatchId, s.CellId, null, qty, s.Batch.PurchasePrice * 1.3m
                 ));
             }
 
-            if (skipDoc || !details.Any()) {
-                continue;
-            }
+            if (skipDoc || !details.Any()) continue;
 
-            var genDocReq = new WarehouseSystem.Application.DTOs.Documents.CreateDocumentRequest(
-                "outbound",
-                firstStock.Cell.WarehouseId,
-                null,
-                customer.Id,
-                $"Auto-generated outbound {Guid.NewGuid().ToString().Substring(0, 4)}",
-                details,
-                null
+            var docReq = new CreateDocumentRequest(
+                "outbound", warehouseId, null, customer.Id,
+                $"Auto-generated outbound {Guid.NewGuid().ToString()[..4]}",
+                details, null
             );
 
             try
             {
-                var docId = await _documentService.CreateAsync(genDocReq, adminUserId);
-                await _context.Database.ExecuteSqlRawAsync($"UPDATE document SET date_created = {{0}} WHERE id = {{1}}", date, docId);
+                var docId = await _documentService.CreateAsync(docReq, adminUserId);
+                await _context.Database.ExecuteSqlRawAsync(
+                    $"UPDATE document SET date_created = {{0}} WHERE id = {{1}}", date, docId);
                 await _documentService.CompleteAsync(docId, adminUserId);
                 docsAdded++;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Skipping outbound document generation failure: {ex.Message}");
+                Console.WriteLine($"[SKIP] Outbound doc failed: {ex.Message}");
             }
+            _context.ChangeTracker.Clear();
         }
 
-        for (int i = 0; i < transfersNeeded; i++)
+        return docsAdded;
+    }
+
+    /// <summary>
+    /// Rule 6: Transfer documents — warehouse_src != warehouse_dst, cells match warehouses.
+    /// </summary>
+    private async Task<int> GenerateTransferDocumentsAsync(
+        int adminUserId, List<Warehouse> warehouses,
+        List<StorageCell> allCells, int count)
+    {
+        int docsAdded = 0;
+
+        for (int i = 0; i < count; i++)
         {
-            var stocks = await _context.Stocks.Include(s => s.Cell).Include(s => s.Batch).ThenInclude(b => b.Product).Where(s => s.Quantity > 5).ToListAsync();
-            if(!stocks.Any()) break;
+            var stocks = await _context.Stocks
+                .Include(s => s.Cell)
+                .Include(s => s.Batch).ThenInclude(b => b.Product)
+                .Where(s => s.Quantity > 5)
+                .ToListAsync();
+            if (!stocks.Any()) break;
 
-            var stocksToUse = stocks.OrderBy(x => _rnd.Next()).Take(_rnd.Next(2, 7)).ToList();
-            var firstStock = stocksToUse.First();
+            // Pick a random stock entry to determine source warehouse
+            var selectedStocks = stocks.OrderBy(_ => _rnd.Next()).Take(_rnd.Next(2, 5)).ToList();
+            var firstStock = selectedStocks.First();
+            int srcWarehouseId = firstStock.Cell.WarehouseId;
+
+            // Pick a different destination warehouse
+            var dstWarehouse = warehouses.Where(w => w.Id != srcWarehouseId).OrderBy(_ => _rnd.Next()).FirstOrDefault();
+            if (dstWarehouse == null) continue;
+
+            var dstCells = allCells.Where(c => c.WarehouseId == dstWarehouse.Id).ToList();
+            if (!dstCells.Any()) continue;
+
             var date = DateTime.UtcNow.AddDays(-_rnd.Next(1, 45));
-            
-            var wDst = warehouses.FirstOrDefault(w => w.Id != firstStock.Cell.WarehouseId);
-            if(wDst == null) continue;
-
-            var cDstList = allCells.Where(c => c.WarehouseId == wDst.Id).ToList();
-            if(!cDstList.Any()) continue;
-
-            var validDetails = new List<CreateDetailRequest>();
-            var pendingVolumes = new Dictionary<int, decimal>();
+            var details = new List<CreateDetailRequest>();
+            var pendingDstVolumes = new Dictionary<int, decimal>();
             bool skipDoc = false;
-            foreach (var s in stocksToUse)
+
+            foreach (var s in selectedStocks)
             {
-                int qty = _rnd.Next(1, Math.Max(2, (int)s.Quantity / 2));
-                
-                var currentStock = await _context.Stocks.FirstOrDefaultAsync(st => st.BatchId == s.BatchId && st.CellId == s.CellId);
-                if (currentStock == null || currentStock.Quantity < qty)
-                {
-                    Console.WriteLine($"Skipping transfer doc: insufficient stock for batch {s.BatchId} in cell {s.CellId}");
-                    skipDoc = true;
-                    break;
-                }
+                // Ensure source stock is from source warehouse
+                if (s.Cell.WarehouseId != srcWarehouseId) continue;
+
+                var currentStock = await _context.Stocks
+                    .FirstOrDefaultAsync(st => st.BatchId == s.BatchId && st.CellId == s.CellId);
+                if (currentStock == null || currentStock.Quantity < 2) { skipDoc = true; break; }
+
+                int qty = _rnd.Next(1, Math.Max(2, (int)currentStock.Quantity / 2));
+                if (qty > currentStock.Quantity) qty = (int)currentStock.Quantity;
+                if (qty <= 0) { skipDoc = true; break; }
 
                 decimal volNeeded = qty * s.Batch.Product.UnitVolume;
 
+                // Find destination cell with capacity
                 StorageCell? cDst = null;
-                var shuffledCells = cDstList.OrderBy(x => _rnd.Next()).ToList();
-                
-                // Retry logic: find space across destination warehouse cells
-                foreach (var c in shuffledCells)
+                foreach (var c in dstCells.OrderBy(_ => _rnd.Next()))
                 {
-                    var currentCellStocks = await _context.Stocks.Include(st => st.Batch).ThenInclude(st => st.Product).Where(st => st.CellId == c.Id).ToListAsync();
-                    decimal currentVol = currentCellStocks.Sum(st => st.Quantity * st.Batch.Product.UnitVolume);
-                    decimal pendingVol = pendingVolumes.ContainsKey(c.Id) ? pendingVolumes[c.Id] : 0m;
+                    var existingStocksInCell = await _context.Stocks
+                        .Include(st => st.Batch).ThenInclude(b => b.Product)
+                        .Where(st => st.CellId == c.Id).ToListAsync();
+                    decimal currentVol = existingStocksInCell.Sum(st => st.Quantity * st.Batch.Product.UnitVolume);
+                    decimal pendingVol = pendingDstVolumes.GetValueOrDefault(c.Id, 0m);
 
                     if (currentVol + pendingVol + volNeeded <= c.MaxCapacity * 0.85m)
                     {
@@ -1425,214 +1353,266 @@ public class DataInitializationService : IDataInitializationService
                     }
                 }
 
-                if (cDst != null)
-                {
-                    if (!pendingVolumes.ContainsKey(cDst.Id)) pendingVolumes[cDst.Id] = 0;
-                    pendingVolumes[cDst.Id] += volNeeded;
+                if (cDst == null) continue;
 
-                    validDetails.Add(new CreateDetailRequest(
-                        s.BatchId,
-                        s.CellId,
-                        cDst.Id,
-                        qty,
-                        s.Batch.PurchasePrice
-                    ));
-                }
-                else
-                {
-                    Console.WriteLine($"Skipping specific transfer detail: no capacity in destination warehouse {wDst.Id} for volume {volNeeded}.");
-                    continue;
-                }
+                pendingDstVolumes[cDst.Id] = pendingDstVolumes.GetValueOrDefault(cDst.Id, 0m) + volNeeded;
+                details.Add(new CreateDetailRequest(s.BatchId, s.CellId, cDst.Id, qty, s.Batch.PurchasePrice));
             }
 
-            if (skipDoc || !validDetails.Any())
-            {
-                continue;
-            }
+            if (skipDoc || !details.Any()) continue;
 
-            var genDocReq = new WarehouseSystem.Application.DTOs.Documents.CreateDocumentRequest(
-                "transfer",
-                firstStock.Cell.WarehouseId,
-                wDst.Id,
-                null,
-                $"Auto-generated transfer {Guid.NewGuid().ToString().Substring(0, 4)}",
-                validDetails,
-                null
+            var docReq = new CreateDocumentRequest(
+                "transfer", srcWarehouseId, dstWarehouse.Id, null,
+                $"Auto-generated transfer {Guid.NewGuid().ToString()[..4]}",
+                details, null
             );
 
             try
             {
-                var docId = await _documentService.CreateAsync(genDocReq, adminUserId);
-                await _context.Database.ExecuteSqlRawAsync($"UPDATE document SET date_created = {{0}} WHERE id = {{1}}", date, docId);
+                var docId = await _documentService.CreateAsync(docReq, adminUserId);
+                await _context.Database.ExecuteSqlRawAsync(
+                    $"UPDATE document SET date_created = {{0}} WHERE id = {{1}}", date, docId);
                 await _documentService.CompleteAsync(docId, adminUserId);
                 docsAdded++;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Skipping transfer document generation failure: {ex.Message}");
+                Console.WriteLine($"[SKIP] Transfer doc failed: {ex.Message}");
             }
-        }
-
-        var reasons = new[] { "Прострочений товар", "Пошкодження при транспортуванні", "Технічний брак" };
-        for (int i = 0; i < writeoffsNeeded; i++)
-        {
-            var stocks = await _context.Stocks.Include(s => s.Cell).Include(s => s.Batch).Where(s => s.Quantity > 5).ToListAsync();
-            if(!stocks.Any()) break;
-
-            var stocksToUse = stocks.OrderBy(x => _rnd.Next()).Take(_rnd.Next(2, 7)).ToList();
-            var firstStock = stocksToUse.First();
-            var date = DateTime.UtcNow.AddDays(-_rnd.Next(1, 15));
-
-            var details = new List<CreateDetailRequest>();
-            bool skipDoc = false;
-            foreach (var s in stocksToUse)
-            {
-                int qty = _rnd.Next(1, Math.Max(2, (int)s.Quantity / 4));
-                var currentStock = await _context.Stocks.FirstOrDefaultAsync(st => st.BatchId == s.BatchId && st.CellId == s.CellId);
-                if (currentStock == null || currentStock.Quantity < qty)
-                {
-                    Console.WriteLine($"Skipping writeoff doc: insufficient stock for batch {s.BatchId} in cell {s.CellId}");
-                    skipDoc = true;
-                    break;
-                }
-                details.Add(new CreateDetailRequest(
-                    s.BatchId,
-                    s.CellId,
-                    null,
-                    qty,
-                    s.Batch.PurchasePrice
-                ));
-            }
-
-            if (skipDoc || !details.Any()) {
-                continue;
-            }
-
-            var genDocReq = new WarehouseSystem.Application.DTOs.Documents.CreateDocumentRequest(
-                "write_off",
-                firstStock.Cell.WarehouseId,
-                null,
-                null,
-                reasons[_rnd.Next(reasons.Length)],
-                details,
-                null
-            );
-
-            try
-            {
-                var docId = await _documentService.CreateAsync(genDocReq, adminUserId);
-                await _context.Database.ExecuteSqlRawAsync($"UPDATE document SET date_created = {{0}} WHERE id = {{1}}", date, docId);
-                await _documentService.CompleteAsync(docId, adminUserId);
-                docsAdded++;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Skipping writeoff document generation failure: {ex.Message}");
-            }
-        }
-
-        for (int i = 0; i < draftsNeeded; i++)
-        {
-            var wDst = warehouses[_rnd.Next(warehouses.Count)];
-            var supplier = suppliers[_rnd.Next(suppliers.Count)];
-            var draftReq = new WarehouseSystem.Application.DTOs.Documents.CreateDocumentRequest(
-                "inbound",
-                null,
-                wDst.Id,
-                supplier.Id,
-                $"Draft inbound {Guid.NewGuid().ToString().Substring(0, 4)}",
-                new List<CreateDetailRequest>(),
-                new List<InboundDetailRequest>
-                {
-                    new InboundDetailRequest(
-                        batches[_rnd.Next(batches.Count)].ProductId,
-                        100,
-                        null, null,
-                        allCells.First(c => c.WarehouseId == wDst.Id).Id,
-                        10
-                    )
-                }
-            );
-            await _documentService.CreateAsync(draftReq, adminUserId);
-            docsAdded++;
+            _context.ChangeTracker.Clear();
         }
 
         return docsAdded;
     }
 
+    /// <summary>
+    /// Rule 7: Write-off documents with structured reason codes.
+    /// 2x EXP (nearest expiry), 1x DMG, 1x INV, 1x DEF.
+    /// </summary>
+    private async Task<int> GenerateWriteOffDocumentsAsync(
+        int adminUserId, List<Warehouse> warehouses, int count)
+    {
+        int docsAdded = 0;
+
+        var writeOffSpecs = new[]
+        {
+            ("EXP: Прострочення", true),
+            ("EXP: Прострочення", true),
+            ("DMG: Пошкодження", false),
+            ("INV: Інвентаризація", false),
+            ("DEF: Брак", false)
+        };
+
+        foreach (var (reason, useNearestExpiry) in writeOffSpecs.Take(count))
+        {
+            List<Stock> stockCandidates;
+
+            if (useNearestExpiry)
+            {
+                // For EXP: pick batches with nearest expiry dates
+                stockCandidates = await _context.Stocks
+                    .Include(s => s.Cell)
+                    .Include(s => s.Batch)
+                    .Where(s => s.Quantity > 2 && s.Batch.ExpiryDate != null)
+                    .OrderBy(s => s.Batch.ExpiryDate)
+                    .Take(10)
+                    .ToListAsync();
+            }
+            else
+            {
+                stockCandidates = await _context.Stocks
+                    .Include(s => s.Cell)
+                    .Include(s => s.Batch)
+                    .Where(s => s.Quantity > 2)
+                    .OrderBy(_ => EF.Functions.Random())
+                    .Take(10)
+                    .ToListAsync();
+            }
+
+            if (!stockCandidates.Any()) continue;
+
+            // Group by warehouse, pick one
+            var byWarehouse = stockCandidates.GroupBy(s => s.Cell.WarehouseId).First();
+            int warehouseId = byWarehouse.Key;
+            var selectedStocks = byWarehouse.Take(_rnd.Next(2, 5)).ToList();
+
+            var date = DateTime.UtcNow.AddDays(-_rnd.Next(1, 15));
+            var details = new List<CreateDetailRequest>();
+            bool skipDoc = false;
+
+            foreach (var s in selectedStocks)
+            {
+                var currentStock = await _context.Stocks
+                    .FirstOrDefaultAsync(st => st.BatchId == s.BatchId && st.CellId == s.CellId);
+                if (currentStock == null || currentStock.Quantity < 1) { skipDoc = true; break; }
+
+                int qty = _rnd.Next(1, Math.Max(2, (int)currentStock.Quantity / 4));
+                if (qty > currentStock.Quantity) qty = (int)currentStock.Quantity;
+                if (qty <= 0) { skipDoc = true; break; }
+
+                details.Add(new CreateDetailRequest(s.BatchId, s.CellId, null, qty, s.Batch.PurchasePrice));
+            }
+
+            if (skipDoc || !details.Any()) continue;
+
+            var docReq = new CreateDocumentRequest(
+                "write_off", warehouseId, null, null,
+                reason, details, null
+            );
+
+            try
+            {
+                var docId = await _documentService.CreateAsync(docReq, adminUserId);
+                await _context.Database.ExecuteSqlRawAsync(
+                    $"UPDATE document SET date_created = {{0}} WHERE id = {{1}}", date, docId);
+                await _documentService.CompleteAsync(docId, adminUserId);
+                docsAdded++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[SKIP] Write-off doc ({reason}) failed: {ex.Message}");
+            }
+            _context.ChangeTracker.Clear();
+        }
+
+        return docsAdded;
+    }
+
+    /// <summary>
+    /// Generate draft inbound documents (not completed).
+    /// </summary>
+    private async Task<int> GenerateDraftDocumentsAsync(
+        int adminUserId, List<Counterparty> suppliers,
+        Dictionary<int, List<Product>> supplierProducts,
+        List<Warehouse> warehouses, List<StorageCell> allCells, int count)
+    {
+        int docsAdded = 0;
+
+        for (int i = 0; i < count; i++)
+        {
+            var supplier = suppliers[_rnd.Next(suppliers.Count)];
+            var productsForSupplier = supplierProducts[supplier.Id];
+            if (!productsForSupplier.Any()) continue;
+
+            var wDst = warehouses[_rnd.Next(warehouses.Count)];
+            var warehouseCells = allCells.Where(c => c.WarehouseId == wDst.Id).ToList();
+            if (!warehouseCells.Any()) continue;
+
+            var product = productsForSupplier[_rnd.Next(productsForSupplier.Count)];
+            var cell = warehouseCells[_rnd.Next(warehouseCells.Count)];
+
+            var draftReq = new CreateDocumentRequest(
+                "inbound", null, wDst.Id, supplier.Id,
+                $"Draft inbound {Guid.NewGuid().ToString()[..4]}",
+                new List<CreateDetailRequest>(),
+                new List<InboundDetailRequest>
+                {
+                    new InboundDetailRequest(product.Id, 100, null, null, cell.Id, 10)
+                }
+            );
+
+            try
+            {
+                await _documentService.CreateAsync(draftReq, adminUserId);
+                docsAdded++;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"[SKIP] Draft doc failed: {ex.Message}");
+            }
+        }
+
+        return docsAdded;
+    }
+
+    /// <summary>
+    /// Rule 8: Inventories — completed ones have realistic discrepancies (±5-15% on 20% of lines),
+    /// in_progress ones have actual_qty = 0.
+    /// </summary>
     private async Task<int> GenerateInventoriesAsync(int adminUserId)
     {
-        int existingCount = await _context.Inventories.CountAsync();
-        if (existingCount >= 3) return 0;
         int invAdded = 0;
-
         var warehouses = await _context.Warehouses.ToListAsync();
-        var users = await _context.Users.Where(u => !u.IsDeleted).ToListAsync();
-        if (warehouses.Count < 2 || !users.Any()) return 0;
+        if (warehouses.Count < 2) return 0;
 
-        int completedNeeded = Math.Max(0, 2 - await _context.Inventories.CountAsync(i => i.Status == InventoryStatus.Completed));
-        int inProgressNeeded = Math.Max(0, 1 - await _context.Inventories.CountAsync(i => i.Status == InventoryStatus.InProgress));
-
-        for (int i = 0; i < completedNeeded; i++)
+        // 2 completed inventories
+        for (int i = 0; i < 2; i++)
         {
-            var w1 = warehouses[_rnd.Next(warehouses.Count)];
-            var inv1 = new Inventory
+            var w = warehouses[i % warehouses.Count];
+            var inv = new Inventory
             {
-                WarehouseId = w1.Id,
+                WarehouseId = w.Id,
                 DateStarted = DateTime.UtcNow.AddDays(-10 - i),
                 DateCompleted = DateTime.UtcNow.AddDays(-9 - i),
                 Status = InventoryStatus.Completed,
                 UserId = adminUserId,
                 Notes = "Auto-generated completed inventory"
             };
-            _context.Inventories.Add(inv1);
+            _context.Inventories.Add(inv);
             await _context.SaveChangesAsync();
 
-            var stocks1 = await _context.Stocks.Where(s => s.Cell.WarehouseId == w1.Id).Take(15).ToListAsync();
-            foreach (var s in stocks1)
+            // Get ALL stock in this warehouse (not just Take(15))
+            var warehouseStocks = await _context.Stocks
+                .Include(s => s.Cell)
+                .Where(s => s.Cell.WarehouseId == w.Id && s.Quantity > 0)
+                .ToListAsync();
+
+            foreach (var s in warehouseStocks)
             {
-                var actual = s.Quantity;
+                var actualQty = s.Quantity;
                 int r = _rnd.Next(100);
-                if (r < 20) actual = Math.Max(0, actual - _rnd.Next(1, 5)); // 20% Shortage
-                else if (r < 30) actual += _rnd.Next(1, 3); // 10% Surplus
-                // 70% exact match
+                if (r < 20) // 20% of lines have discrepancies
+                {
+                    // ±5-15% discrepancy
+                    decimal discPct = (decimal)(_rnd.NextDouble() * 0.10 + 0.05); // 5% to 15%
+                    if (_rnd.Next(2) == 0)
+                        actualQty = Math.Max(0, s.Quantity - Math.Round(s.Quantity * discPct, 3));
+                    else
+                        actualQty = s.Quantity + Math.Round(s.Quantity * discPct, 3);
+                }
+                // 80% exact match
 
                 _context.InventoryLines.Add(new InventoryLine
                 {
-                    InventoryId = inv1.Id,
+                    InventoryId = inv.Id,
                     BatchId = s.BatchId,
                     CellId = s.CellId,
                     ExpectedQty = s.Quantity,
-                    ActualQty = actual
+                    ActualQty = actualQty
                 });
             }
             await _context.SaveChangesAsync();
             invAdded++;
         }
 
-        for (int i = 0; i < inProgressNeeded; i++)
+        // 1 in_progress inventory
         {
-            var w2 = warehouses[_rnd.Next(warehouses.Count)];
-            var inv2 = new Inventory
+            var w = warehouses[2 % warehouses.Count];
+            var inv = new Inventory
             {
-                WarehouseId = w2.Id,
+                WarehouseId = w.Id,
                 DateStarted = DateTime.UtcNow.AddDays(-1),
                 Status = InventoryStatus.InProgress,
                 UserId = adminUserId,
                 Notes = "Auto-generated active inventory"
             };
-            _context.Inventories.Add(inv2);
+            _context.Inventories.Add(inv);
             await _context.SaveChangesAsync();
 
-            var stocks2 = await _context.Stocks.Where(s => s.Cell.WarehouseId == w2.Id).Take(10).ToListAsync();
-            foreach (var s in stocks2)
+            var warehouseStocks = await _context.Stocks
+                .Include(s => s.Cell)
+                .Where(s => s.Cell.WarehouseId == w.Id && s.Quantity > 0)
+                .ToListAsync();
+
+            foreach (var s in warehouseStocks)
             {
                 _context.InventoryLines.Add(new InventoryLine
                 {
-                    InventoryId = inv2.Id,
+                    InventoryId = inv.Id,
                     BatchId = s.BatchId,
                     CellId = s.CellId,
                     ExpectedQty = s.Quantity
+                    // actual_qty left null (not yet counted)
                 });
             }
             await _context.SaveChangesAsync();
@@ -1640,5 +1620,74 @@ public class DataInitializationService : IDataInitializationService
         }
 
         return invAdded;
+    }
+
+    public async Task<object> RunValidationQueriesAsync()
+    {
+        var conn = _context.Database.GetDbConnection();
+        if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
+        
+        using var cmd = conn.CreateCommand();
+
+        string q1 = @"SELECT COALESCE((SELECT json_agg(row_to_json(t)) FROM (
+            SELECT w.name as warehouse, c.name as cell, c.max_capacity, 
+                   COALESCE(SUM(s.quantity * p.unit_volume), 0) as current_volume,
+                   c.max_capacity - COALESCE(SUM(s.quantity * p.unit_volume), 0) as available_volume
+            FROM storage_cell c
+            JOIN warehouse w ON c.warehouse_id = w.id
+            LEFT JOIN stock s ON s.cell_id = c.id
+            LEFT JOIN batch b ON s.batch_id = b.id
+            LEFT JOIN product p ON b.product_id = p.id
+            GROUP BY w.id, w.name, c.id, c.name, c.max_capacity
+            HAVING COALESCE(SUM(s.quantity * p.unit_volume), 0) > c.max_capacity
+        ) t), '[]'::json);";
+
+        string q2 = @"SELECT COALESCE((SELECT json_agg(row_to_json(t)) FROM (
+            SELECT 'Supplier with Outbound' as violation, c.name, d.id
+            FROM document d
+            JOIN counterparty c ON d.counterparty_id = c.id
+            WHERE d.type = 'outbound' AND c.type = 'supplier'
+            UNION ALL
+            SELECT 'Customer with Inbound', c.name, d.id
+            FROM document d
+            JOIN counterparty c ON d.counterparty_id = c.id
+            WHERE d.type = 'inbound' AND c.type = 'customer'
+        ) t), '[]'::json);";
+
+        string q3 = @"SELECT COALESCE((SELECT json_agg(row_to_json(t)) FROM (
+            SELECT i.id, p.name as product, b.expiry_date,
+                   il.expected_qty, il.actual_qty,
+                   il.actual_qty - il.expected_qty as discrepancy
+            FROM inventory_line il
+            JOIN inventory i ON il.inventory_id = i.id
+            JOIN batch b ON il.batch_id = b.id
+            JOIN product p ON b.product_id = p.id
+            WHERE i.status = 'completed' AND il.actual_qty != il.expected_qty
+        ) t), '[]'::json);";
+
+        string q4 = @"SELECT COALESCE((SELECT json_agg(row_to_json(t)) FROM (
+            SELECT s.batch_id, s.cell_id, s.quantity
+            FROM stock s
+            WHERE NOT EXISTS (
+                SELECT 1 FROM document_detail dd
+                JOIN document d ON dd.document_id = d.id
+                WHERE dd.batch_id = s.batch_id AND d.type = 'inbound' AND d.status = 'completed'
+            )
+        ) t), '[]'::json);";
+
+        async Task<object> RunQuery(string q)
+        {
+            cmd.CommandText = q;
+            var json = (string)(await cmd.ExecuteScalarAsync());
+            return System.Text.Json.JsonDocument.Parse(json);
+        }
+
+        return new
+        {
+            capacityConstraints = await RunQuery(q1),
+            sourcingRules = await RunQuery(q2),
+            inventoryAnomalies = await RunQuery(q3),
+            orphanedStock = await RunQuery(q4)
+        };
     }
 }

@@ -4,15 +4,12 @@ import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
-  Check, X, Plus, Search, 
-  Shield, Trash2, 
+  X, Plus, Search, 
+  Trash2, 
   Database, User, Mail, 
-  Phone, Briefcase, Zap, Globe, 
-  ShieldCheck, AlertCircle, PlayCircle,
-  Binary, Cpu, Boxes, Box, MapPin,
-  ChevronRight, Radio, Laptop, Signal, ShieldAlert,
-  Edit, Trash, Info, Eye, ShieldQuestion, UserCheck,
-  Server, Lock, Activity, RefreshCw, Key, ArrowLeft, Terminal,
+  Phone,
+  Trash, UserCheck,
+  Lock, RefreshCw, ArrowLeft, Terminal,
   Pencil
 } from 'lucide-react';
 import api from '../../api/client';
@@ -114,7 +111,7 @@ export default function AdminPage() {
             setInitLoading(false);
             clearInterval(interval);
           }
-        } catch (e) {}
+        } catch (_e) {}
       }, 800);
     }
     return () => clearInterval(interval);
@@ -160,8 +157,8 @@ export default function AdminPage() {
 
   if (error) {
     return (
-      <div className="card" style={{ padding: '6rem 4rem', textAlign: 'center', maxWidth: '600px', margin: '6rem auto', border: '1px solid #e2e8f0' }}>
-        <div style={{ width: '64px', height: '64px', borderRadius: '16px', backgroundColor: '#fef2f2', color: '#dc2626', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 2rem auto', border: '1px solid #fecaca' }}>
+      <div className="card access-denied-page">
+        <div className="access-denied-icon">
           <Lock size={32} />
         </div>
         <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem', color: '#1e293b' }}>Потрібен операційний дозвіл</h2>
@@ -174,29 +171,29 @@ export default function AdminPage() {
   }
 
   return (
-    <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
+    <div className="admin-page">
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Керування користувачами</h1>
+          <h1 className="page-title">Керування користувачами</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
             Керування доступом для <strong>{totalCount} працівників</strong>.
           </p>
         </div>
         
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+        <div className="admin-header-row">
           <div style={{ position: 'relative' }}>
             <Search size={18} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
             <input 
               className="filter-input" 
               placeholder="Пошук у реєстрі користувачів..." 
-              style={{ paddingLeft: '40px', width: '280px', border: '1px solid #e2e8f0' }}
+              style={{ paddingLeft: '40px', width: '280px' }}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
           <select 
             className="filter-input" 
-            style={{ width: '200px', border: '1px solid #e2e8f0' }} 
+            style={{ width: '200px' }} 
             value={filterRole} 
             onChange={e => setFilterRole(e.target.value)}
           >
@@ -238,24 +235,24 @@ export default function AdminPage() {
                   {userItems.map((u: any) => (
                     <tr key={u.id}>
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                          <div style={{ width: '40px', height: '40px', borderRadius: '8px', backgroundColor: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>
+                        <div className="user-meta">
+                          <div className="user-avatar-box">
                             <User size={20} />
                           </div>
                           <div>
-                            <div style={{ fontWeight: 700, color: '#1e293b' }}>{u.fullName}</div>
-                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>@{u.username}</div>
+                            <div className="user-meta-name">{u.fullName}</div>
+                            <div className="user-meta-login">@{u.username}</div>
                           </div>
                         </div>
                       </td>
                       <td>
-                        <div style={{ fontSize: '0.8125rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#1e293b' }}>
-                            <Mail size={14} style={{ color: '#94a3b8' }} /> {u.email}
+                        <div className="user-contact">
+                          <div className="user-contact-row">
+                            <Mail size={14} className="user-contact-icon" /> {u.email}
                           </div>
                           {u.phone && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginTop: '0.2rem', color: '#64748b' }}>
-                              <Phone size={14} style={{ color: '#94a3b8' }} /> {u.phone}
+                            <div className="user-contact-phone">
+                              <Phone size={14} className="user-contact-icon" /> {u.phone}
                             </div>
                           )}
                         </div>
@@ -273,7 +270,7 @@ export default function AdminPage() {
                         </span>
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                         <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                        <div className="table-actions-cell">
                           <button className="btn btn-ghost" onClick={() => openEdit(u)} title="Редагувати" style={{ color: '#64748b' }}>
                             <Pencil size={18} />
                           </button>
@@ -281,7 +278,7 @@ export default function AdminPage() {
                             className="btn btn-ghost" 
                             onClick={() => handleDelete(u.id)} 
                             disabled={deleteUser.isPending || u.isSystem || u.id === currentUser?.id}
-                             title="Видалити"
+                            title="Видалити"
                             style={{ color: '#ef4444' }}
                           >
                             <Trash size={18} />
@@ -308,43 +305,43 @@ export default function AdminPage() {
 
       {currentUser?.role?.toLowerCase() === 'admin' && (
         <section style={{ marginTop: '4rem' }}>
-          <div className="card" style={{ padding: '3rem', border: '1px solid #e2e8f0' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '2.5rem' }}>
-               <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.75rem' }}>
-                     <Database size={24} style={{ color: '#64748b' }} />
-                      <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Керування базою даних</h2>
-                  </div>
-                 <p style={{ color: '#64748b', fontSize: '1rem' }}>Оновлення структури та очищення бази даних.</p>
-               </div>
-               <div style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap' }}>
-                 <button className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', color: '#64748b' }} onClick={() => handleInitialize('fallback')} disabled={initLoading}>
-                   <RefreshCw size={18} className={initLoading ? 'spin' : ''} style={{ marginRight: '0.5rem' }} /> Запуск з тестовими даними
-                 </button>
-                 <button className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', color: '#ef4444' }} onClick={() => handleInitialize('clear')} disabled={initLoading}>
-                   <Trash2 size={18} style={{ marginRight: '0.5rem' }} /> Очистити БД
-                 </button>
-                 <button className="btn btn-primary" onClick={() => handleInitialize(null)} disabled={initLoading}>
-                   <Database size={18} style={{ marginRight: '0.5rem' }} /> Ініціалізація бази даних з API
-                 </button>
-               </div>
+          <div className="card" style={{ padding: '3rem' }}>
+            <div className="db-section-header">
+              <div>
+                <div className="db-section-title-row">
+                  <Database size={24} style={{ color: '#64748b' }} />
+                  <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Керування базою даних</h2>
+                </div>
+                <p style={{ color: '#64748b', fontSize: '1rem' }}>Оновлення структури та очищення бази даних.</p>
+              </div>
+              <div className="db-section-actions">
+                <button className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', color: '#64748b' }} onClick={() => handleInitialize('fallback')} disabled={initLoading}>
+                  <RefreshCw size={18} className={initLoading ? 'spin' : ''} style={{ marginRight: '0.5rem' }} /> Запуск з тестовими даними
+                </button>
+                <button className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', color: '#ef4444' }} onClick={() => handleInitialize('clear')} disabled={initLoading}>
+                  <Trash2 size={18} style={{ marginRight: '0.5rem' }} /> Очистити БД
+                </button>
+                <button className="btn btn-primary" onClick={() => handleInitialize(null)} disabled={initLoading}>
+                  <Database size={18} style={{ marginRight: '0.5rem' }} /> Ініціалізація бази даних з API
+                </button>
+              </div>
             </div>
             
             {(initLoading || initStatus) && (
-              <div style={{ padding: '1.5rem', background: '#0f172a', borderRadius: '12px', boxShadow: 'inset 0 2px 4px 0 rgba(0, 0, 0, 0.05)' }}>
-                 <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1rem', borderBottom: '1px solid rgba(255,255,255,0.1)', paddingBottom: '1rem' }}>
-                    <Terminal size={18} style={{ color: '#10b981' }} />
-                    <span style={{ fontFamily: 'monospace', fontSize: '0.75rem', fontWeight: 700, color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: '1px' }}>Логи системи</span>
-                 </div>
-                 <div style={{ color: '#f8fafc', fontFamily: 'monospace', fontSize: '0.8125rem', height: '300px', overflowY: 'auto', lineHeight: 1.6 }} ref={terminalContainerRef}>
-                    {initStatus?.technicalLogs.map((log, i) => (
-                       <div key={i} style={{ marginBottom: '4px', opacity: i === initStatus.technicalLogs.length - 1 ? 1 : 0.7 }}>
-                        <span style={{ color: 'rgba(255,255,255,0.3)', marginRight: '1rem' }}>{format(new Date(), 'HH:mm:ss')} -</span>
-                        <span style={{ color: log.toLowerCase().includes('error') ? '#ef4444' : 'inherit' }}>{log}</span>
-                      </div>
-                    ))}
-                    {initLoading && <div className="spinner-sm" style={{ marginTop: '1rem', borderTopColor: '#3b82f6' }}></div>}
-                 </div>
+              <div className="terminal-panel">
+                <div className="terminal-header">
+                  <Terminal size={18} style={{ color: '#10b981' }} />
+                  <span className="terminal-label">Логи системи</span>
+                </div>
+                <div className="terminal-body" ref={terminalContainerRef}>
+                  {initStatus?.technicalLogs.map((log, i) => (
+                    <div key={i} style={{ marginBottom: '4px', opacity: i === initStatus.technicalLogs.length - 1 ? 1 : 0.7 }}>
+                      <span className="terminal-log-ts">{format(new Date(), 'HH:mm:ss')} -</span>
+                      <span style={{ color: log.toLowerCase().includes('error') ? '#ef4444' : 'inherit' }}>{log}</span>
+                    </div>
+                  ))}
+                  {initLoading && <div className="spinner-sm" style={{ marginTop: '1rem', borderTopColor: '#3b82f6' }}></div>}
+                </div>
               </div>
             )}
           </div>
@@ -352,42 +349,42 @@ export default function AdminPage() {
       )}
 
       {isModalOpen && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(0, 0, 0, 0.4)', backdropFilter: 'blur(8px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="card" style={{ width: '100%', maxWidth: '550px', padding: '3rem', position: 'relative', border: '1px solid #e2e8f0' }}>
-            <button onClick={() => setIsModalOpen(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', border: 'none', background: 'transparent', cursor: 'pointer', color: '#64748b' }}>
-               <X size={24} />
+        <div className="modal-overlay">
+          <div className="card" style={{ width: '100%', maxWidth: '550px', padding: '3rem', position: 'relative' }}>
+            <button className="modal-close-btn" onClick={() => setIsModalOpen(false)}>
+              <X size={24} />
             </button>
             <div style={{ marginBottom: '2.5rem' }}>
-                <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>{editingUser ? 'Редагувати користувача' : 'Додати користувача'}</h2>
-               <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.5rem' }}>Налаштуйте індивідуальні дозволи та облікові дані робочого простору.</p>
+              <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>{editingUser ? 'Редагувати користувача' : 'Додати користувача'}</h2>
+              <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.5rem' }}>Налаштуйте індивідуальні дозволи та облікові дані робочого простору.</p>
             </div>
             
-            <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-               <div style={{ gridColumn: editingUser ? 'span 2' : 'auto' }}>
-                <label className="form-label" style={{ color: '#64748b' }}>Логін</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.username} disabled={!!editingUser} onChange={e => setForm(f => ({...f, username: e.target.value}))} placeholder="j.doe" />
+            <form onSubmit={handleSubmit} className="modal-form-grid">
+              <div style={{ gridColumn: editingUser ? 'span 2' : 'auto' }}>
+                <label className="form-label">Логін</label>
+                <input className="input" style={{ width: '100%' }} required value={form.username} disabled={!!editingUser} onChange={e => setForm(f => ({...f, username: e.target.value}))} placeholder="j.doe" />
               </div>
               {!editingUser && (
                 <div>
-                   <label className="form-label" style={{ color: '#64748b' }}>Пароль</label>
-                  <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} type="password" required value={form.password} onChange={e => setForm(f => ({...f, password: e.target.value}))} placeholder="••••••••" />
+                  <label className="form-label">Пароль</label>
+                  <input className="input" style={{ width: '100%' }} type="password" required value={form.password} onChange={e => setForm(f => ({...f, password: e.target.value}))} placeholder="••••••••" />
                 </div>
               )}
               <div style={{ gridColumn: 'span 2' }}>
-                <label className="form-label" style={{ color: '#64748b' }}>Повне ім'я</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.fullName} onChange={e => setForm(f => ({...f, fullName: e.target.value}))} placeholder="Jonathan Doe" />
+                <label className="form-label">Повне ім'я</label>
+                <input className="input" style={{ width: '100%' }} required value={form.fullName} onChange={e => setForm(f => ({...f, fullName: e.target.value}))} placeholder="Jonathan Doe" />
               </div>
               <div style={{ gridColumn: 'span 2' }}>
-                <label className="form-label" style={{ color: '#64748b' }}>Електронна пошта</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} type="email" required value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} placeholder="j.doe@logistics.net" />
+                <label className="form-label">Електронна пошта</label>
+                <input className="input" style={{ width: '100%' }} type="email" required value={form.email} onChange={e => setForm(f => ({...f, email: e.target.value}))} placeholder="j.doe@logistics.net" />
               </div>
               <div>
-                 <label className="form-label" style={{ color: '#64748b' }}>Телефон</label>
-                 <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.phone} onChange={e => setForm(f => ({...f, phone: e.target.value}))} placeholder="+1 (555) 000-0000" />
+                <label className="form-label">Телефон</label>
+                <input className="input" style={{ width: '100%' }} value={form.phone} onChange={e => setForm(f => ({...f, phone: e.target.value}))} placeholder="+1 (555) 000-0000" />
               </div>
               <div>
-                 <label className="form-label" style={{ color: '#64748b' }}>Роль</label>
-                <select className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.roleId} onChange={e => setForm(f => ({...f, roleId: e.target.value}))}>
+                <label className="form-label">Роль</label>
+                <select className="input" style={{ width: '100%' }} required value={form.roleId} onChange={e => setForm(f => ({...f, roleId: e.target.value}))}>
                   <option value="">Оберіть роль</option>
                   {roleItems.map((r: any) => {
                     const ukName = r.name?.toLowerCase() === 'administrator' ? 'Адміністратор' :
@@ -398,9 +395,9 @@ export default function AdminPage() {
                 </select>
               </div>
               
-              <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '2rem', gridColumn: 'span 2' }}>
+              <div className="modal-form-actions">
                 <button type="button" className="btn btn-ghost" onClick={() => setIsModalOpen(false)}>Скасувати</button>
-                 <button className="btn btn-primary" type="submit" disabled={createUser.isPending || updateUser.isPending}>
+                <button className="btn btn-primary" type="submit" disabled={createUser.isPending || updateUser.isPending}>
                   {editingUser ? 'Зберегти' : 'Створити'}
                 </button>
               </div>

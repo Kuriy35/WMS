@@ -520,3 +520,132 @@ h1, h2, h3, .sidebar-logo {
 .filter-btn-clear:hover {
   color: #475569;
 }
+
+/* ── Admin Page Utilities ────────────────────────────────────── */
+
+/* Page wrapper */
+.admin-page { max-width: 1400px; margin: 0 auto; color: var(--text-primary); }
+
+/* Flex helpers used across admin header & table rows */
+.admin-header-row { display: flex; gap: 1rem; align-items: center; }
+
+/* User avatar icon box (40×40, slate tones) */
+.user-avatar-box {
+  width: 40px; height: 40px;
+  border-radius: var(--radius);
+  background: #f8fafc;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+/* User meta block */
+.user-meta { display: flex; align-items: center; gap: 1rem; }
+.user-meta-name { font-weight: 700; color: var(--text-primary); }
+.user-meta-login { font-size: 0.75rem; color: var(--text-muted); }
+
+/* Contact cell */
+.user-contact { font-size: 0.8125rem; }
+.user-contact-row { display: flex; align-items: center; gap: 0.5rem; color: var(--text-primary); }
+.user-contact-phone { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.2rem; color: var(--text-muted); }
+.user-contact-icon { color: #94a3b8; }
+
+/* Table actions column */
+.table-actions-cell { display: flex; gap: 0.4rem; justify-content: flex-end; }
+
+/* Modal overlay */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(8px);
+  z-index: 1000;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Modal close button */
+.modal-close-btn {
+  position: absolute; top: 1.5rem; right: 1.5rem;
+  border: none; background: transparent;
+  cursor: pointer; color: var(--text-muted);
+}
+
+/* Terminal / log panel */
+.terminal-panel {
+  padding: 1.5rem;
+  background: #0f172a;
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.05);
+}
+
+.terminal-header {
+  display: flex; align-items: center; gap: 1rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  padding-bottom: 1rem;
+}
+
+.terminal-label {
+  font-family: monospace;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: rgba(255,255,255,0.6);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.terminal-body {
+  color: #f8fafc;
+  font-family: monospace;
+  font-size: 0.8125rem;
+  height: 300px;
+  overflow-y: auto;
+  line-height: 1.6;
+}
+
+.terminal-log-ts { color: rgba(255,255,255,0.3); margin-right: 1rem; }
+
+/* DB section header row */
+.db-section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 2.5rem;
+}
+
+.db-section-title-row { display: flex; align-items: center; gap: 1rem; margin-bottom: 0.75rem; }
+.db-section-actions { display: flex; gap: 1rem; flex-wrap: wrap; }
+
+/* Form grid modal */
+.modal-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.modal-form-actions {
+  display: flex;
+  gap: 1rem;
+  justify-content: flex-end;
+  margin-top: 2rem;
+  grid-column: span 2;
+}
+
+/* Error / access denied page */
+.access-denied-page {
+  padding: 6rem 4rem;
+  text-align: center;
+  max-width: 600px;
+  margin: 6rem auto;
+  border: 1px solid var(--border);
+}
+
+.access-denied-icon {
+  width: 64px; height: 64px;
+  border-radius: var(--radius-xl);
+  background: var(--danger-bg);
+  color: var(--danger);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto 2rem auto;
+  border: 1px solid #fecaca;
+}

@@ -1,3 +1,0 @@
-C:\Users\Kuriy\Desktop\Бази_Даних_Курсова\tmp\tmp_sql_runner\Program.Program.cs(5,1): error CS8802: Only one compilation unit can have top-level statements. [C:\Users\Kuriy\Desktop\Бази_Даних_Курсова\tmp\tmp_sql_runner\tmp_sql_runner.csproj]
-
-The build failed. Fix the build errors and run again.

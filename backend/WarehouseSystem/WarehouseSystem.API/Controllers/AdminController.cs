@@ -55,7 +55,8 @@ public class AdminController : ControllerBase
             var adminUserId = 1;
 
             var result = await _dataInitService.GenerateDemoDataAsync(adminUserId);
-            return Ok(result);
+            var validation = await _dataInitService.RunValidationQueriesAsync();
+            return Ok(new { generated = result, validationResults = validation });
         }
         catch (Exception ex)
         {

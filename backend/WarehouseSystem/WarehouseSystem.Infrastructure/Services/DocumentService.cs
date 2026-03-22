@@ -211,7 +211,7 @@ public class DocumentService(AppDbContext db) : IDocumentService
 
         var jsonParam = new NpgsqlParameter("p6", NpgsqlDbType.Jsonb) { Value = detailsJson };
 
-        using var conn = db.Database.GetDbConnection();
+        var conn = db.Database.GetDbConnection();
         if (conn.State != ConnectionState.Open) await conn.OpenAsync();
         
         using var cmd = conn.CreateCommand();
