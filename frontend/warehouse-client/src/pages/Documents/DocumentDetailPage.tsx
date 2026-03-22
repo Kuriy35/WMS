@@ -88,11 +88,10 @@ export default function DocumentDetailPage() {
 
   if (!doc) return (
      <div className="card" style={{ padding: '6rem 4rem', textAlign: 'center', maxWidth: '600px', margin: '6rem auto', border: '1px solid #e2e8f0' }}>
-        <ShieldAlert size={80} style={{ color: '#ef4444', opacity: 0.2, marginBottom: '2.5rem', margin: '0 auto' }} />
         <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b', marginBottom: '1rem' }}>Документ не знайдено</h2>
         <p style={{ color: '#64748b', fontSize: '1.125rem', lineHeight: 1.6 }}>Документ за номером <strong>#{docId}</strong> не знайдено в базі даних.</p>
         <button className="btn btn-ghost" style={{ marginTop: '2.5rem', border: '1px solid #e2e8f0' }} onClick={() => navigate('/documents')}>
-           <ArrowLeft size={18} /> Повернутися до списку
+           Повернутися до списку
         </button>
      </div>
   );
@@ -135,26 +134,22 @@ export default function DocumentDetailPage() {
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '4rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-           <div style={{ width: '72px', height: '72px', borderRadius: '16px', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0' }} className={t.class}>
-             <t.icon size={36} />
-           </div>
            <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
                  <h1 style={{ fontSize: '2.75rem', fontWeight: 900, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>Документ #{doc.id}</h1>
                   <span className={`badge ${s.class}`} style={{ gap: '0.5rem', fontWeight: 800, fontSize: '0.75rem', padding: '0.5rem 1rem' }}>
-                     <s.icon size={16} />
                      {s.label?.toUpperCase() || 'UNKNOWN'}
                   </span>
                    {isDraft && hasShortage && (
                       <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fecaca', gap: '0.5rem', fontWeight: 800, fontSize: '0.75rem', padding: '0.5rem 1rem' }}>
-                        <AlertCircle size={14} /> Очікує поповнення
+                        Очікує поповнення
                       </span>
                    )}
                   {writeOffReasonBadge}
                </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', color: '#64748b', fontSize: '0.9375rem', marginTop: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                     <Calendar size={18} style={{ color: '#94a3b8' }} /> {(() => {
+                     {(() => {
                         const dateToUse = doc.date || doc.dateCreated;
                         if (dateToUse && !isNaN(new Date(dateToUse).getTime())) {
                           const d = new Date(dateToUse);
@@ -182,10 +177,10 @@ export default function DocumentDetailPage() {
                 disabled={complete.isPending || hasShortage} 
                 style={{ padding: '0.75rem 1.5rem', opacity: hasShortage ? 0.6 : 1, cursor: hasShortage ? 'not-allowed' : 'pointer' }}
               >
-                <Check size={18} /> Завершити документ
+                Завершити документ
               </button>
               <button className="btn btn-ghost" onClick={handleCancel} disabled={cancel.isPending} style={{ color: '#ef4444', border: '1px solid #fee2e2', padding: '0.75rem 1.25rem' }}>
-                <XCircle size={18} /> Скасувати документ
+                Скасувати документ
               </button>
             </>
           )}
@@ -198,7 +193,6 @@ export default function DocumentDetailPage() {
           <div className="card" style={{ padding: 0, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
             <div style={{ padding: '2rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
                <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                  <Boxes size={24} style={{ color: '#64748b' }} />
                    <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#1e293b' }}>Перелік позицій</h3>
                </div>
                <span style={{ fontSize: '0.875rem', color: '#64748b', fontWeight: 700, background: '#fff', padding: '0.4rem 0.8rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>{doc.details?.length || 0} ТОВАРІВ ІДЕНТИФІКОВАНО</span>
@@ -219,9 +213,6 @@ export default function DocumentDetailPage() {
                     <tr key={idx}>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                            <div style={{ width: '36px', height: '36px', borderRadius: '8px', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0' }}>
-                                <Package size={18} style={{ color: '#94a3b8' }} />
-                            </div>
                             <div>
                                <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '0.9375rem' }}>{item.productName}</div>
                                 <div style={{ fontSize: '0.75rem', color: '#64748b', fontFamily: 'monospace', marginTop: '0.1rem' }}>Артикул: {item.sku}</div>
@@ -289,7 +280,7 @@ export default function DocumentDetailPage() {
                             </span>
                             {!isInbound && isDraft && item.quantity > item.availableQty && (
                               <div style={{ color: '#ef4444', fontSize: '0.65rem', fontWeight: 900, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                                <AlertCircle size={10} /> Нестача: {(item.quantity - item.availableQty).toLocaleString()}
+                                Нестача: {(item.quantity - item.availableQty).toLocaleString()}
                               </div>
                             )}
                          </div>
@@ -297,7 +288,7 @@ export default function DocumentDetailPage() {
                       </td>
                       <td style={{ textAlign: 'right' }}>
                           <div style={{ fontWeight: 800, color: '#10b981', fontSize: '1.0625rem' }}>
-                             {((item.quantity || 0) * (item.pricePerUnit || 0)).toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴
+                             {(item.quantity * item.pricePerUnit).toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴
                           </div>
                           <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.1rem' }}>{item.pricePerUnit.toFixed(2)} ₴ / од.</div>
                       </td>
@@ -311,7 +302,6 @@ export default function DocumentDetailPage() {
           {doc.notes && (
             <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '2rem' }}>
                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.25rem' }}>
-                  <FileText size={20} style={{ color: '#64748b' }} />
                   <span style={{ fontSize: '0.8125rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Примітки</span>
                </div>
                <p style={{ margin: 0, fontSize: '1.0625rem', color: '#475569', lineHeight: 1.7, fontStyle: 'italic' }}>"{doc.notes}"</p>
@@ -323,35 +313,26 @@ export default function DocumentDetailPage() {
           <div className="card" style={{ border: '1px solid #e2e8f0', padding: '2rem' }}>
              <h3 style={{ margin: '0 0 2rem 0', fontSize: '0.875rem', fontWeight: 800, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Інформація про операцію</h3>
              
-             <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-                <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
-                   <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>
-                      <Warehouse size={24} />
-                   </div>
-                   <div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Склад</div>
-                      <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{doc.warehouseSrc || doc.warehouseDst}</div>
-                   </div>
-                </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+                 <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
+                    <div>
+                       <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Склад</div>
+                       <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{doc.warehouseSrc || doc.warehouseDst}</div>
+                    </div>
+                 </div>
 
-                 {!isWriteOff && (
-                   <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
-                     <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>
-                        <Briefcase size={24} />
-                     </div>
-                     <div>
-                        <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Контрагент</div>
-                         <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{doc.counterparty || 'Внутрішня операція'}</div>
-                     </div>
-                  </div>
-                 )}
-
-                <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
-                   <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>
-                      <User size={24} />
+                  {!isWriteOff && (
+                    <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
+                      <div>
+                         <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Контрагент</div>
+                          <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{doc.counterparty || 'Внутрішня операція'}</div>
+                      </div>
                    </div>
-                   <div>
-                      <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Відповідальний</div>
+                  )}
+
+                 <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
+                    <div>
+                       <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Відповідальний</div>
                       <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{doc.createdBy}</div>
                    </div>
                 </div>

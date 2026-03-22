@@ -55,7 +55,6 @@ function PasswordChangeSection() {
           style={{ width: '100%', justifyContent: 'center', gap: '0.75rem', height: '44px', fontWeight: 800 }}
           onClick={() => setIsOpen(true)}
         >
-          <KeyRound size={16} /> 
           ЗМІНИТИ ПАРОЛЬ
         </button>
       </div>
@@ -65,7 +64,7 @@ function PasswordChangeSection() {
   return (
     <div style={{ borderTop: '1px solid var(--border)', paddingTop: '1.5rem', marginTop: '1.5rem' }}>
       <h3 style={{ fontSize: '0.9rem', fontWeight: 900, marginBottom: '1.5rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px' }}>
-        <Shield size={18} className="text-accent" /> Зміна пароля
+        Зміна пароля
       </h3>
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
         <div>
@@ -133,9 +132,6 @@ export default function Layout() {
     <div className="layout">
       <aside className="sidebar">
         <div className="sidebar-logo">
-           <div className="sidebar-logo-icon">
-              <ShieldCheck size={24} strokeWidth={2.5} />
-           </div>
            <span>СИСТЕМА СКЛАДУ</span>
         </div>
         <nav className="sidebar-nav">
@@ -147,19 +143,13 @@ export default function Layout() {
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
             >
               {({ isActive }) => (
-                <>
-                  <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
-                  <span>{item.label}</span>
-                </>
+                <span style={{ fontWeight: isActive ? 'bold' : 'normal' }}>{item.label}</span>
               )}
             </NavLink>
           ))}
         </nav>
         <div className="sidebar-footer">
           <div className="user-info" onClick={() => setIsProfileModalOpen(true)} style={{ cursor: 'pointer' }}>
-            <div className="user-avatar">
-               <UserCheck size={22} className="text-accent" />
-            </div>
              <div className="user-details">
                <span className="user-name">{user?.fullName || 'КОРИСТУВАЧ'}</span>
                <span className="user-role">
@@ -171,7 +161,7 @@ export default function Layout() {
             </div>
           </div>
           <button className="logout-btn" onClick={handleLogout}>
-            <LogOut size={18} /> ВИЙТИ З СИСТЕМИ
+            ВИЙТИ З СИСТЕМИ
           </button>
         </div>
       </aside>
@@ -183,13 +173,12 @@ export default function Layout() {
       {isProfileModalOpen && (
         <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(12px)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div className="card glass-dark" style={{ width: '100%', maxWidth: '520px', margin: '1rem', position: 'relative', padding: '3.5rem', border: 'none', boxShadow: 'var(--shadow-lg)' }}>
-            <button onClick={() => setIsProfileModalOpen(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'var(--bg-muted)', borderRadius: '50%', width: '36px', height: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center', border: 'none', cursor: 'pointer', color: 'var(--text-muted)' }}>
-              <X size={20} />
+            <button onClick={() => setIsProfileModalOpen(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontWeight: 700 }}>
+              Закрити
             </button>
             
             <div style={{ marginBottom: '2.5rem' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.75rem' }}>
-                 <User size={24} className="text-accent" />
                  <h2 style={{ fontSize: '1.5rem', fontWeight: 900, margin: 0 }}>Профіль користувача</h2>
               </div>
               <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>Керування вашими персональними даними в системі.</p>
@@ -210,8 +199,7 @@ export default function Layout() {
                <div>
                 <label className="form-label" style={{ fontWeight: 800, fontSize: '0.7rem' }}>ПОВНЕ ІМ'Я</label>
                 <div style={{ position: 'relative' }}>
-                   <User size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                   <input className="input" style={{ paddingLeft: '40px' }} required value={profileForm.fullName} onChange={e => setProfileForm(f => ({...f, fullName: e.target.value}))} />
+                   <input className="input" required value={profileForm.fullName} onChange={e => setProfileForm(f => ({...f, fullName: e.target.value}))} />
                 </div>
               </div>
               

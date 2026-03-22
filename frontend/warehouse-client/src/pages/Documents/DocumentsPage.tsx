@@ -14,7 +14,7 @@ import {
   ArrowUpRight, ArrowDownLeft, X, Terminal, 
   Binary, Scan, Fingerprint, MapPinned, Cpu, Boxes, Box,
   ChevronRight, Radio, Laptop, Signal, ShieldAlert,
-  Edit, Trash, Check, Info, Eye, ShieldQuestion, AlertCircle
+  Edit, Trash2, Check, Info, Eye, ShieldQuestion, AlertCircle
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
@@ -110,7 +110,7 @@ export default function DocumentsPage() {
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <button className="btn btn-primary" onClick={() => navigate('/documents/new')}>
-            <Plus size={18} /> Створити документ
+            Створити документ
           </button>
         </div>
       </div>
@@ -198,9 +198,6 @@ export default function DocumentsPage() {
                       <tr key={doc.id}>
                         <td>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-                            <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0' }} className={t.class}>
-                              <t.icon size={20} />
-                            </div>
                             <div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 800, color: '#1e293b', fontSize: '0.9375rem' }}>
                                    {t.label}
@@ -216,7 +213,7 @@ export default function DocumentsPage() {
                                       );
                                    })()}
                                 </div>
-                                <div style={{ fontSize: '0.75rem', color: '#64748b', fontFamily: 'monospace', marginTop: '0.1rem' }}>{doc.number || doc.id}</div>
+                                 <div style={{ fontSize: '0.75rem', color: '#64748b', fontFamily: 'monospace', marginTop: '0.1rem' }}>{doc.number || '-'}</div>
                             </div>
                           </div>
                         </td>
@@ -233,27 +230,26 @@ export default function DocumentsPage() {
                                   </>
                                 );
                               }
-                              return <span style={{ color: '#94a3b8' }}>Не вказано</span>;
+                               return <span style={{ color: '#94a3b8' }}>-</span>;
                             })()}
                           </div>
                         </td>
                         <td>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', alignItems: 'flex-start' }}>
                             <span className={`badge ${s.class}`} style={{ gap: '0.5rem', fontWeight: 800, fontSize: '0.65rem' }}>
-                              <s.icon size={12} />
                               {s.label.toUpperCase()}
                             </span>
                             {isDraft && doc.hasShortage && (
                               <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fecaca', fontWeight: 800, fontSize: '0.6rem', gap: '0.3rem', padding: '0.2rem 0.5rem' }}>
-                                <AlertCircle size={10} /> ОЧІКУЄ ПОПОВНЕННЯ
+                                ОЧІКУЄ ПОПОВНЕННЯ
                               </span>
                             )}
                           </div>
                         </td>
                         <td>
-                          <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                            <button className="btn btn-ghost" onClick={() => navigate(`/documents/${doc.id}`)} title="Деталі" style={{ color: '#64748b', width: '36px', height: '36px', padding: 0 }}>
-                              <Eye size={18} />
+                          <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
+                            <button className="btn btn-ghost" onClick={() => navigate(`/documents/${doc.id}`)} title="Деталі" style={{ color: '#64748b', padding: '0 0.5rem', height: '32px' }}>
+                              <Eye size={16} />
                             </button>
                             {isDraft && (
                               <>
@@ -261,18 +257,18 @@ export default function DocumentsPage() {
                                   className="btn btn-ghost" 
                                   onClick={() => handleComplete(doc.id)} 
                                   disabled={completeDoc.isPending || doc.hasShortage} 
-                                  title={doc.hasShortage ? "Неможливо завершити (нестача товару)" : "Завершити документ"} 
-                                  style={{ color: '#10b981', width: '36px', height: '36px', padding: 0, opacity: doc.hasShortage ? 0.3 : 1, cursor: doc.hasShortage ? 'not-allowed' : 'pointer' }}
+                                  title={doc.hasShortage ? "Неможливо завершити (нестача товару)" : "Завершити"} 
+                                  style={{ color: '#10b981', padding: '0 0.5rem', height: '32px', opacity: doc.hasShortage ? 0.3 : 1, cursor: doc.hasShortage ? 'not-allowed' : 'pointer' }}
                                 >
-                                  <CheckCircle2 size={18} />
+                                  <Check size={16} />
                                 </button>
-                                <button className="btn btn-ghost" onClick={() => handleCancel(doc.id)} disabled={cancelDoc.isPending} title="Скасувати документ" style={{ color: '#f59e0b', width: '36px', height: '36px', padding: 0 }}>
-                                  <XCircle size={18} />
+                                <button className="btn btn-ghost" onClick={() => handleCancel(doc.id)} disabled={cancelDoc.isPending} title="Скасувати" style={{ color: '#f59e0b', padding: '0 0.5rem', height: '32px' }}>
+                                  <X size={16} />
                                 </button>
                               </>
                             )}
-                            <button className="btn btn-ghost" onClick={() => handleDelete(doc.id)} disabled={deleteDoc.isPending} title="Видалити запис" style={{ color: '#ef4444', width: '36px', height: '36px', padding: 0 }}>
-                              <Trash size={18} />
+                            <button className="btn btn-ghost" onClick={() => handleDelete(doc.id)} disabled={deleteDoc.isPending} title="Видалити" style={{ color: '#ef4444', padding: '0 0.5rem', height: '32px' }}>
+                              <Trash2 size={16} />
                             </button>
                           </div>
                         </td>
@@ -288,8 +284,7 @@ export default function DocumentsPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '8rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <FileText size={64} style={{ color: '#94a3b8', opacity: 0.15, marginBottom: '2rem' }} />
-            <div style={{ color: '#94a3b8', fontSize: '1.125rem', fontWeight: 600 }}>Документів не знайдено.</div>
+            <p>Записів не знайдено.</p>
             <button className="btn btn-primary" onClick={() => navigate('/documents/new')} style={{ marginTop: '2.5rem', padding: '0.75rem 2.5rem' }}>
               Створити перший документ
             </button>

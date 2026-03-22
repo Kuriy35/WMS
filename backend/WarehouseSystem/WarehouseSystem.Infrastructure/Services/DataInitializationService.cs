@@ -667,11 +667,11 @@ public class DataInitializationService : IDataInitializationService
                     });
                 }
             }
-            InitProgress.Log($"Loaded {products.Count} from embedded fallback CSV.");
+            InitProgress.Log($"[DataLoader]-Loaded-{products.Count}-from-embedded-fallback-CSV.");
         }
         catch (Exception ex)
         {
-            Console.WriteLine($"Error loading embedded fallback CSV: {ex.Message}");
+            InitProgress.Log($"[Error]-Loading-embedded-fallback-CSV:-{ex.Message}");
         }
         
         return products;
@@ -723,7 +723,7 @@ public class DataInitializationService : IDataInitializationService
             // Duplicate Prevention: skip if barcode already used in this batch
             if (usedBarcodes.Contains(cleanBarcode)) 
             {
-                Console.WriteLine($"[DataLoader] Skipping product with duplicate barcode: {cleanBarcode} ({exp.Name})");
+                InitProgress.Log($"[DataLoader]-Skipping-product-with-duplicate-barcode:-{cleanBarcode}-({exp.Name})");
                 continue;
             }
             usedBarcodes.Add(cleanBarcode);

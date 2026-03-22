@@ -40,7 +40,9 @@ public class LogService(AppDbContext db) : ILogService
         if (!string.IsNullOrEmpty(filter.SearchQuery))
         {
             var search = filter.SearchQuery.ToLower();
-            q = q.Where(l => (l.Details != null && l.Details.ToLower().Contains(search))
+            // JSONB Details requires casting to text if we want to use string functions like Lower()/Contains()
+            // Otherwise we just do a contains check if supported or skip lowering.
+            q = q.Where(l => (l.Details != null && l.Details.Contains(search))
                           || (l.IpAddress != null && l.IpAddress.ToLower().Contains(search))
                           || (l.User != null && l.User.FullName.ToLower().Contains(search)));
         }

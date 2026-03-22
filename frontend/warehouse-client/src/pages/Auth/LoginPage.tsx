@@ -37,9 +37,6 @@ export default function LoginPage() {
     <div className="login-container">
       <div className="login-card-wrapper">
         <div className="login-branding">
-          <div className="login-logo-box">
-            <Warehouse size={32} />
-          </div>
           <h1 className="login-main-title">Доступ до системи WMS</h1>
           <p className="login-description-text">Введіть свої облікові дані для доступу до панелі логістики</p>
         </div>
@@ -48,7 +45,6 @@ export default function LoginPage() {
           <div className="input-field-group">
             <label className="field-label-text">Ім'я користувача / ID-токен</label>
             <div className="field-input-container">
-              <User size={18} className="field-icon" />
               <input
                 className="field-input-box"
                 type="text"
@@ -64,7 +60,6 @@ export default function LoginPage() {
           <div className="input-field-group">
             <label className="field-label-text">Пароль доступу</label>
             <div className="field-input-container">
-              <Lock size={18} className="field-icon" />
               <input
                 className="field-input-box"
                 type="password"
@@ -79,7 +74,6 @@ export default function LoginPage() {
 
           {error && (
             <div className="login-status-error">
-              <ShieldAlert size={18} /> 
               <span>{error}</span>
             </div>
           )}
@@ -97,7 +91,6 @@ export default function LoginPage() {
             ) : (
               <div className="flex-center-gap">
                 <span>Увійти до системи</span>
-                <ArrowRight size={18} />
               </div>
             )}
           </button>

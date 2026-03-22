@@ -26,7 +26,6 @@ function BatchDetails({ productId, warehouseId }: { productId: number, warehouse
   
   if (batches.length === 0) return (
     <div style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-muted)', borderBottom: '1px solid var(--border)' }}>
-       <Package size={32} style={{ marginBottom: '1rem', opacity: 0.2 }} />
        <div style={{ fontSize: '0.9375rem', fontWeight: 600 }}>Активних партій не знайдено</div>
        <p style={{ fontSize: '0.8125rem', marginTop: '0.25rem' }}>У даному розрізі запаси відсутні.</p>
     </div>
@@ -34,8 +33,7 @@ function BatchDetails({ productId, warehouseId }: { productId: number, warehouse
   
   return (
     <div style={{ padding: '2rem', backgroundColor: 'var(--bg-slate-50)', borderBottom: '1px solid var(--border)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '1.5rem' }}>
-         <Clock size={18} className="text-muted" />
+      <div style={{ marginBottom: '1.5rem' }}>
          <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700 }}>Перелік партій</h4>
       </div>
       <div className="table-container" style={{ background: '#fff' }}>
@@ -136,11 +134,10 @@ export default function StockPage() {
          <div style={{ flex: 1, minWidth: '250px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Пошук</label>
             <div style={{ position: 'relative' }}>
-              <Search size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <input
                 className="filter-input"
                 placeholder="Пошук за артикулом або назвою..."
-                style={{ paddingLeft: '32px', border: '1px solid #e2e8f0' }}
+                style={{ border: '1px solid #e2e8f0' }}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -212,14 +209,12 @@ export default function StockPage() {
                         <tr key={`header-${row.productId}-${idx}`}>
                           <td colSpan={5} style={{ padding: '0.875rem 1.5rem', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                               <div style={{ width: '36px', height: '36px', background: '#fff', borderRadius: '6px', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0', boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.05)' }}>
-                                 <Package size={18} />
-                               </div>
                                <div>
                                   <div style={{ fontWeight: 700, fontSize: '0.9375rem', color: '#1e293b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '350px' }}>{row.productName}</div>
-                                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.75rem', color: '#64748b' }}>
-                                      <span style={{ fontWeight: 600, color: '#3b82f6' }}>{row.sku}</span>
-                                   </div>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', fontSize: '0.75rem', color: '#64748b' }}>
+                                       <span style={{ fontWeight: 600, color: '#3b82f6' }}>{row.sku}</span>
+                                       {row.barcode && <span>GTIN: <strong style={{ color: '#1e293b' }}>{row.barcode}</strong></span>}
+                                    </div>
                                </div>
                             </div>
                           </td>
@@ -232,13 +227,11 @@ export default function StockPage() {
                         <tr className={isExpanded ? 'active' : ''}>
                           <td style={{ paddingLeft: '5rem' }}>
                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#64748b', fontSize: '0.8125rem' }}>
-                                <Box size={14} style={{ color: '#94a3b8' }} />
                                  <span>Одиниця: {mapUnit(row.unit)}</span>
                              </div>
                           </td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontWeight: 600, color: '#1e293b', fontSize: '0.8125rem' }}>
-                               <MapPin size={14} style={{ color: '#94a3b8' }} />
                                {row.warehouseName}
                             </div>
                           </td>
@@ -254,7 +247,7 @@ export default function StockPage() {
                             ) : row.isLowStock ? (
                               <span className="badge" style={{ background: '#fffbeb', color: '#d97706', border: '1px solid #fef3c7' }}>Низький запас</span>
                             ) : (
-                              <span className="badge" style={{ background: '#f0fdf4', color: '#15803d', border: '1px solid #dcfce7' }}>В наявності</span>
+                              <span className="badge" style={{ background: '#f0fdf4', color: '#15803d', border: '1px solid #dcfce7' }}>Оптимально</span>
                             )}
                           </td>
                           <td style={{ textAlign: 'right' }}>
@@ -270,7 +263,6 @@ export default function StockPage() {
                               }}
                             >
                                {isExpanded ? 'Закрити деталі' : 'Деталі партій'}
-                               {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                             </button>
                           </td>
                         </tr>
@@ -297,8 +289,7 @@ export default function StockPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <Package size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-            <div className="empty-state-message" style={{ color: '#94a3b8' }}>Запасів не знайдено за вибраними параметрами.</div>
+            <p>Записів не знайдено.</p>
           </div>
         )}
       </div>

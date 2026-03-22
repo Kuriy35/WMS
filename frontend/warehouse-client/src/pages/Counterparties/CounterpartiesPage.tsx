@@ -5,7 +5,7 @@ import toast from 'react-hot-toast';
 import { 
   Trash2, Plus, Search, Filter, X, 
   Users, User, Phone, Mail, MapPin, 
-  Building2, Briefcase, Pencil, Trash, Check, Info
+  Building2, Briefcase, Pencil, Check, Info
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
@@ -97,7 +97,7 @@ export default function CounterpartiesPage() {
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <button className="btn btn-primary" onClick={() => { setEditingCounterparty(null); setForm({ name: '', type: 'supplier', contactPerson: '', phone: '', email: '', address: '' }); setIsCreateModalOpen(true); }}>
-            <Plus size={18} /> Додати контрагента
+            Додати контрагента
           </button>
         </div>
       </div>
@@ -163,13 +163,10 @@ export default function CounterpartiesPage() {
                     <tr key={p.id}>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                          <div style={{ width: '40px', height: '40px', borderRadius: '10px', background: '#f8fafc', color: '#64748b', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #e2e8f0' }}>
-                              <Building2 size={20} />
-                          </div>
                           <div>
                               <div style={{ fontWeight: 700, color: '#1e293b' }}>{p.name}</div>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', color: '#94a3b8' }}>
-                                <User size={12} /> {p.contactPerson || 'Контакт не призначено'}
+                                {p.contactPerson || '-'}
                               </div>
                           </div>
                         </div>
@@ -177,10 +174,10 @@ export default function CounterpartiesPage() {
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.8125rem' }}>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#1e293b' }}>
-                              <Mail size={14} style={{ color: '#94a3b8' }} /> {p.email || '—'}
+                              {p.email || '-'}
                           </div>
                           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#64748b' }}>
-                              <Phone size={14} style={{ color: '#94a3b8' }} /> {p.phone || '—'}
+                              {p.phone || '-'}
                           </div>
                         </div>
                       </td>
@@ -205,12 +202,12 @@ export default function CounterpartiesPage() {
                         </div>
                       </td>
                       <td>
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
-                            <button className="btn btn-ghost" onClick={() => openEdit(p)} style={{ color: '#64748b' }}>
-                                <Pencil size={16} />
+                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem' }}>
+                            <button className="btn btn-ghost" style={{ padding: '0 0.5rem', height: '32px' }} onClick={() => openEdit(p)} title="Редагувати">
+                                <Pencil size={18} />
                             </button>
-                            <button className="btn btn-ghost" onClick={() => handleDelete(p.id)} disabled={deleteCounterparty.isPending} style={{ color: '#dc2626' }}>
-                                <Trash size={16} />
+                            <button className="btn btn-ghost" style={{ padding: '0 0.5rem', height: '32px', color: '#dc2626' }} onClick={() => handleDelete(p.id)} disabled={deleteCounterparty.isPending} title="Видалити">
+                                <Trash2 size={18} />
                             </button>
                           </div>
                       </td>
@@ -223,10 +220,9 @@ export default function CounterpartiesPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <Users size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-            <div className="empty-state-message" style={{ color: '#94a3b8' }}>У довіднику не ідентифіковано жодного бізнес-суб'єкта.</div>
+            <p>Записів не знайдено.</p>
             <button className="btn btn-primary" onClick={() => setIsCreateModalOpen(true)} style={{ marginTop: '2rem' }}>
-              Зареєструвати першого партнера
+              Додати контрагента
             </button>
           </div>
         )}
@@ -280,7 +276,7 @@ export default function CounterpartiesPage() {
               <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'flex-end', marginTop: '2rem', gridColumn: 'span 2' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setIsCreateModalOpen(false)}>Скасувати</button>
                 <button className="btn btn-primary" type="submit" style={{ padding: '0 2rem' }} disabled={createCounterparty.isPending || updateCounterparty.isPending}>
-                  {createCounterparty.isPending || updateCounterparty.isPending ? 'Збереження...' : (editingCounterparty ? 'Зберегти зміни' : 'Зареєструвати')}
+                  <Check size={16} /> {createCounterparty.isPending || updateCounterparty.isPending ? 'Збереження...' : 'Зберегти'}
                 </button>
               </div>
             </form>

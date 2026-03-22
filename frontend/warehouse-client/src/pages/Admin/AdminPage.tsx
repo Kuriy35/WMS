@@ -8,9 +8,9 @@ import {
   Trash2, 
   Database, User, Mail, 
   Phone,
-  Trash, UserCheck,
+  UserCheck,
   Lock, RefreshCw, ArrowLeft, Terminal,
-  Pencil
+  Pencil, Check
 } from 'lucide-react';
 import api from '../../api/client';
 import TableFooter from '../../components/TableFooter';
@@ -158,9 +158,6 @@ export default function AdminPage() {
   if (error) {
     return (
       <div className="card access-denied-page">
-        <div className="access-denied-icon">
-          <Lock size={32} />
-        </div>
         <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '1rem', color: '#1e293b' }}>Потрібен операційний дозвіл</h2>
         <p style={{ color: '#64748b', fontSize: '1rem', lineHeight: 1.6 }}>Вашого поточного рівня авторизації недостатньо для доступу до панелі адміністративного керування.</p>
         <button className="btn btn-ghost" style={{ marginTop: '2rem', color: '#64748b' }} onClick={() => window.history.back()}>
@@ -206,7 +203,7 @@ export default function AdminPage() {
              })}
           </select>
            <button className="btn btn-primary" onClick={() => { setEditingUser(null); setForm({ username: '', password: '', fullName: '', email: '', roleId: '', phone: '' }); setIsModalOpen(true); }}>
-            <Plus size={18} /> Додати користувача
+            Додати користувача
           </button>
         </div>
       </div>
@@ -236,9 +233,6 @@ export default function AdminPage() {
                     <tr key={u.id}>
                       <td>
                         <div className="user-meta">
-                          <div className="user-avatar-box">
-                            <User size={20} />
-                          </div>
                           <div>
                             <div className="user-meta-name">{u.fullName}</div>
                             <div className="user-meta-login">@{u.username}</div>
@@ -248,11 +242,11 @@ export default function AdminPage() {
                       <td>
                         <div className="user-contact">
                           <div className="user-contact-row">
-                            <Mail size={14} className="user-contact-icon" /> {u.email}
+                            {u.email}
                           </div>
                           {u.phone && (
                             <div className="user-contact-phone">
-                              <Phone size={14} className="user-contact-icon" /> {u.phone}
+                              {u.phone}
                             </div>
                           )}
                         </div>
@@ -270,8 +264,8 @@ export default function AdminPage() {
                         </span>
                       </td>
                       <td style={{ textAlign: 'right' }}>
-                        <div className="table-actions-cell">
-                          <button className="btn btn-ghost" onClick={() => openEdit(u)} title="Редагувати" style={{ color: '#64748b' }}>
+                        <div className="table-actions-cell" style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                          <button className="btn btn-ghost" onClick={() => openEdit(u)} title="Редагувати" style={{ color: '#64748b', padding: '0 0.5rem', height: '32px' }}>
                             <Pencil size={18} />
                           </button>
                           <button 
@@ -279,9 +273,9 @@ export default function AdminPage() {
                             onClick={() => handleDelete(u.id)} 
                             disabled={deleteUser.isPending || u.isSystem || u.id === currentUser?.id}
                             title="Видалити"
-                            style={{ color: '#ef4444' }}
+                            style={{ color: '#ef4444', padding: '0 0.5rem', height: '32px' }}
                           >
-                            <Trash size={18} />
+                            <Trash2 size={18} />
                           </button>
                         </div>
                       </td>
@@ -294,8 +288,7 @@ export default function AdminPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <UserCheck size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-            <div className="empty-state-message" style={{ color: '#94a3b8' }}>У поточному реєстрі не ідентифіковано жодної авторизованої сутності.</div>
+            <p>Записів не знайдено.</p>
             <button className="btn btn-primary" onClick={() => { setEditingUser(null); setForm({ username: '', password: '', fullName: '', email: '', roleId: '', phone: '' }); setIsModalOpen(true); }} style={{ marginTop: '2rem' }}>
               Додати першого оператора
             </button>
@@ -309,20 +302,19 @@ export default function AdminPage() {
             <div className="db-section-header">
               <div>
                 <div className="db-section-title-row">
-                  <Database size={24} style={{ color: '#64748b' }} />
                   <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Керування базою даних</h2>
                 </div>
                 <p style={{ color: '#64748b', fontSize: '1rem' }}>Оновлення структури та очищення бази даних.</p>
               </div>
               <div className="db-section-actions">
                 <button className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', color: '#64748b' }} onClick={() => handleInitialize('fallback')} disabled={initLoading}>
-                  <RefreshCw size={18} className={initLoading ? 'spin' : ''} style={{ marginRight: '0.5rem' }} /> Запуск з тестовими даними
+                  Запуск з тестовими даними
                 </button>
                 <button className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', color: '#ef4444' }} onClick={() => handleInitialize('clear')} disabled={initLoading}>
-                  <Trash2 size={18} style={{ marginRight: '0.5rem' }} /> Очистити БД
+                  Очистити БД
                 </button>
                 <button className="btn btn-primary" onClick={() => handleInitialize(null)} disabled={initLoading}>
-                  <Database size={18} style={{ marginRight: '0.5rem' }} /> Ініціалізація бази даних з API
+                  Ініціалізація бази даних з API
                 </button>
               </div>
             </div>
@@ -330,7 +322,6 @@ export default function AdminPage() {
             {(initLoading || initStatus) && (
               <div className="terminal-panel">
                 <div className="terminal-header">
-                  <Terminal size={18} style={{ color: '#10b981' }} />
                   <span className="terminal-label">Логи системи</span>
                 </div>
                 <div className="terminal-body" ref={terminalContainerRef}>
@@ -351,8 +342,8 @@ export default function AdminPage() {
       {isModalOpen && (
         <div className="modal-overlay">
           <div className="card" style={{ width: '100%', maxWidth: '550px', padding: '3rem', position: 'relative' }}>
-            <button className="modal-close-btn" onClick={() => setIsModalOpen(false)}>
-              <X size={24} />
+            <button className="modal-close-btn" onClick={() => setIsModalOpen(false)} style={{ color: '#64748b' }}>
+              <X size={20} />
             </button>
             <div style={{ marginBottom: '2.5rem' }}>
               <h2 style={{ fontSize: '1.5rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>{editingUser ? 'Редагувати користувача' : 'Додати користувача'}</h2>
@@ -398,7 +389,7 @@ export default function AdminPage() {
               <div className="modal-form-actions">
                 <button type="button" className="btn btn-ghost" onClick={() => setIsModalOpen(false)}>Скасувати</button>
                 <button className="btn btn-primary" type="submit" disabled={createUser.isPending || updateUser.isPending}>
-                  {editingUser ? 'Зберегти' : 'Створити'}
+                  <Check size={16} /> {editingUser ? 'Зберегти' : 'Створити'}
                 </button>
               </div>
             </form>

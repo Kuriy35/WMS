@@ -136,9 +136,8 @@ export default function InventoryDetailPage() {
 
   if (!inv) return (
      <div className="card" style={{ padding: '6rem 4rem', textAlign: 'center', maxWidth: '600px', margin: '6rem auto', border: '1px solid #e2e8f0' }}>
-        <ShieldAlert size={80} style={{ color: '#ef4444', opacity: 0.2, marginBottom: '2.5rem', margin: '0 auto' }} />
-        <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b', marginBottom: '1rem' }}>Перевірку не знайдено</h2>
-        <p style={{ color: '#64748b', fontSize: '1.125rem', lineHeight: 1.6 }}>Перевірку <span style={{ fontWeight: 800 }}>#{id}</span> не знайдено в системі.</p>
+         <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b', marginBottom: '1rem' }}>Перевірку не знайдено</h2>
+         <p style={{ color: '#64748b', fontSize: '1.125rem', lineHeight: 1.6 }}>Перевірку <span style={{ fontWeight: 800 }}>#{id}</span> не знайдено в системі.</p>
         <button className="btn btn-ghost" style={{ marginTop: '2.5rem', border: '1px solid #e2e8f0' }} onClick={() => navigate('/inventories')}>
            <ArrowLeft size={18} /> Повернутися до списку
         </button>
@@ -156,11 +155,11 @@ export default function InventoryDetailPage() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
                <h1 className="page-title" style={{ color: '#1e293b', fontWeight: 900 }}>Інвентаризація #{id}</h1>
                <span className={`badge ${getStatusClass(inv.status)}`} style={{ gap: '0.5rem', fontWeight: 800, padding: '0.4rem 0.8rem' }}>
-                 <Signal size={14} className={isEditable ? 'pulse' : ''} /> {getStatusLabel(inv.status)}
+                 {getStatusLabel(inv.status)}
                </span>
             </div>
             <div style={{ display: 'flex', gap: '2rem', fontSize: '0.9375rem', marginTop: '0.5rem' }}>
-               <span style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.625rem', fontWeight: 600 }}><MapPin size={18} style={{ color: '#94a3b8' }} /> {inv.warehouseName}</span>
+               <span style={{ color: '#64748b', display: 'flex', alignItems: 'center', gap: '0.625rem', fontWeight: 600 }}>{inv.warehouseName}</span>
             </div>
           </div>
         </div>
@@ -168,10 +167,10 @@ export default function InventoryDetailPage() {
           {isEditable && (
             <>
               <button className="btn btn-primary" onClick={handleComplete} disabled={complete.isPending} style={{ padding: '0.75rem 1.5rem', fontWeight: 800 }}>
-                <CheckCircle2 size={18} /> Завершити перевірку
+                Завершити перевірку
               </button>
               <button className="btn btn-ghost" onClick={handleCancel} disabled={cancelInv.isPending} style={{ color: '#ef4444', border: '1px solid #fee2e2', padding: '0.75rem 1.25rem' }}>
-                <XCircle size={18} /> Скасувати перевірку
+                Скасувати перевірку
               </button>
             </>
           )}
@@ -188,18 +187,12 @@ export default function InventoryDetailPage() {
                <div>
                   <label className="form-label" style={{ color: '#64748b', fontWeight: 800, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Відповідальний</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                     <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>
-                       <User size={24} />
-                     </div>
                      <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{inv.createdBy}</div>
                   </div>
                </div>
                 <div>
                   <label className="form-label" style={{ color: '#64748b', fontWeight: 800, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Дата початку</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                     <div style={{ width: '48px', height: '48px', borderRadius: '12px', backgroundColor: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>
-                       <Calendar size={24} />
-                     </div>
                      <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{format(new Date(inv.dateStarted), 'dd.MM.yyyy | HH:mm')}</div>
                   </div>
                </div>
@@ -340,8 +333,7 @@ export default function InventoryDetailPage() {
             ) : (
               !isLinesFetching && (
                 <div className="empty-state-container" style={{ padding: '10rem 2rem', background: '#f8fafc' }}>
-                  <ShieldAlert size={64} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-                   <div style={{ color: '#94a3b8', fontSize: '1.125rem', fontWeight: 700 }}>Товарів не знайдено.</div>
+                   <p>Записів не знайдено.</p>
                 </div>
               )
             )}
@@ -365,7 +357,7 @@ export default function InventoryDetailPage() {
               
               <div style={{ padding: '2rem', background: '#fef2f2', borderRadius: '16px', border: '1px solid #fee2e2' }}>
                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem', color: '#b91c1c', fontWeight: 900, fontSize: '0.8125rem', marginBottom: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                     <ShieldAlert size={18} /> Виявлені розбіжності
+                     Виявлені розбіжності
                   </div>
                   <div style={{ fontSize: '2rem', fontWeight: 950, display: 'flex', alignItems: 'baseline', gap: '0.75rem', color: '#b91c1c' }}>
                     {localLines.filter(l => l.discrepancy !== 0 && l.discrepancy !== null).length}
@@ -376,7 +368,6 @@ export default function InventoryDetailPage() {
            
            <div className="card" style={{ padding: '2rem', border: '1px solid #e2e8f0', background: '#f8fafc' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '1.25rem' }}>
-                 <Info size={22} style={{ color: '#1e293b' }} />
                   <span style={{ fontSize: '0.9375rem', fontWeight: 800, color: '#1e293b' }}>Інструкції</span>
                </div>
                <p style={{ fontSize: '0.9375rem', color: '#64748b', margin: 0, lineHeight: 1.7, fontWeight: 500 }}>

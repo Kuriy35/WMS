@@ -3,9 +3,9 @@ import { useCategories, useCreateCategory, useDeleteCategory, useUpdateCategory 
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
-  Trash, Plus, Search, X, Package, 
+  Trash2, Plus, Search, X, Package, 
   Layers, CheckCircle2, MoreVertical,
-  Database, Box, FileText, Filter, Pencil
+  Database, Box, FileText, Filter, Pencil, Check
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
@@ -26,7 +26,7 @@ export default function CategoriesPage() {
   const updateCategory = useUpdateCategory();
   const deleteCategory = useDeleteCategory();
 
-  const [form, setForm] = useState({ name: '', description: '' });
+  const [form, setForm] = useState({ name: '', description: '-' });
   const [editingCategory, setEditingCategory] = useState<any>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -44,7 +44,7 @@ export default function CategoriesPage() {
         await createCategory.mutateAsync(form);
         toast.success('Категорію створено.');
       }
-      setForm({ name: '', description: '' });
+      setForm({ name: '', description: '-' });
       setEditingCategory(null);
       setIsModalOpen(false);
     } catch (err: any) {
@@ -80,7 +80,7 @@ export default function CategoriesPage() {
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <button className="btn btn-primary" onClick={() => { setEditingCategory(null); setForm({ name: '', description: '' }); setIsModalOpen(true); }}>
-            <Plus size={18} /> Додати категорію
+            Додати категорію
           </button>
         </div>
       </div>
@@ -106,7 +106,7 @@ export default function CategoriesPage() {
                 onClick={() => setSearch('')}
                 style={{ fontSize: '0.8125rem', color: '#64748b' }}
               >
-                Скинути
+                <X size={14} /> Скинути
               </button>
             )}
          </div>
@@ -140,20 +140,19 @@ export default function CategoriesPage() {
                       </td>
                       <td>
                         <div className="truncate" style={{ color: '#64748b', fontSize: '0.8125rem', maxWidth: '400px' }}>
-                          {c.description || "Метадані, пов'язані з цим вузлом, відсутні."}
+                          {c.description || "-"}
                         </div>
                       </td>
                       <td style={{ textAlign: 'center' }}>
                          <div className="badge" style={{ gap: '0.5rem', padding: '0.35rem 0.75rem', color: '#64748b', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '0.75rem', fontWeight: 600 }}>
-                            <Box size={14} style={{ color: '#94a3b8' }} />
                             {c.productCount} Товарів
                          </div>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem' }}>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.4rem' }}>
                           <button 
                             className="btn btn-ghost"
-                            style={{ color: '#64748b' }}
+                            style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 600, padding: '0 0.5rem', height: '32px' }}
                             onClick={() => openEdit(c)}
                             title="Редагувати"
                           >
@@ -161,12 +160,12 @@ export default function CategoriesPage() {
                           </button>
                           <button 
                             className="btn btn-ghost"
-                            style={{ color: '#dc2626' }}
+                            style={{ color: '#dc2626', fontSize: '0.75rem', fontWeight: 600, padding: '0 0.5rem', height: '32px' }}
                             onClick={() => handleDelete(c.id)}
                             disabled={deleteCategory.isPending}
                             title="Видалити"
                           >
-                            <Trash size={16} />
+                            <Trash2 size={16} />
                           </button>
                         </div>
                       </td>
@@ -185,8 +184,7 @@ export default function CategoriesPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <Layers size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-            <div className="empty-state-message" style={{ color: '#94a3b8' }}>Категорій не знайдено.</div>
+            <p>Записів не знайдено.</p>
             <button className="btn btn-primary" onClick={() => setIsModalOpen(true)} style={{ marginTop: '2rem' }}>
                Додати категорію
             </button>
@@ -206,7 +204,9 @@ export default function CategoriesPage() {
                     {editingCategory ? 'Оновіть параметри існуючої категорії.' : 'Додайте нову категорію товарів.'}
                   </p>
                </div>
-               <button onClick={() => setIsModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8' }}><X size={24} /></button>
+               <button onClick={() => setIsModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8', fontWeight: 700 }}>
+                 <X size={20} />
+               </button>
             </div>
             
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -227,7 +227,7 @@ export default function CategoriesPage() {
               <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setIsModalOpen(false)}>Скасувати</button>
                 <button className="btn btn-primary" type="submit" style={{ padding: '0 2rem' }} disabled={createCategory.isPending || updateCategory.isPending}>
-                  {createCategory.isPending || updateCategory.isPending ? 'Збереження...' : (editingCategory ? 'Зберегти зміни' : 'Зберегти')}
+                  <Check size={16} /> {createCategory.isPending || updateCategory.isPending ? 'Збереження...' : 'Зберегти'}
                 </button>
               </div>
             </form>

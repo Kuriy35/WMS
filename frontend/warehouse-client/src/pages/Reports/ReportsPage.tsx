@@ -122,7 +122,6 @@ export default function ReportsPage() {
          <div style={{ flex: 1, minWidth: '300px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Обраний склад</label>
             <div style={{ position: 'relative' }}>
-              <Warehouse size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#94a3b8' }} />
               <select
                 className="filter-input"
                 style={{ paddingLeft: '32px', border: '1px solid #e2e8f0' }}
@@ -204,7 +203,7 @@ export default function ReportsPage() {
                           <td><span style={{ color: '#64748b', fontSize: '0.8125rem', fontWeight: 500 }}>{s.sku}</span></td>
                           <td>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8125rem', color: '#475569' }}>
-                               <MapPin size={14} style={{ color: '#94a3b8' }} /> {s.warehouseName}
+                               {s.warehouseName}
                             </div>
                           </td>
                           <td>
@@ -228,8 +227,7 @@ export default function ReportsPage() {
               </>
             ) : (
               <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <BarChart3 size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-                <div className="empty-state-message" style={{ color: '#94a3b8' }}>Запасів не знайдено.</div>
+                <p>Записів не знайдено.</p>
               </div>
             )}
           </div>
@@ -276,8 +274,7 @@ export default function ReportsPage() {
                 </ResponsiveContainer>
               ) : (
                 <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #e2e8f0', borderRadius: '12px' }}>
-                   <Layers size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-                   <div style={{ color: '#94a3b8', fontWeight: 600 }}>Просторове картографування не визначено для цього вузла.</div>
+                   <p>Записів не знайдено.</p>
                 </div>
               )
             ) : (
@@ -346,8 +343,7 @@ export default function ReportsPage() {
                 </>
               ) : (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem' }}>
-                  <ShieldCheck size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1rem' }} />
-                  <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Прострочених товарів не знайдено.</div>
+                  <p>Записів не знайдено.</p>
                 </div>
               )}
             </div>
@@ -411,8 +407,7 @@ export default function ReportsPage() {
                 </>
               ) : (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem' }}>
-                  <CheckCircle2 size={48} style={{ color: '#10b981', opacity: 0.1, marginBottom: '1rem' }} />
-                  <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Товарів з коротким терміном не знайдено.</div>
+                  <p>Записів не знайдено.</p>
                 </div>
               )}
             </div>
@@ -429,7 +424,6 @@ export default function ReportsPage() {
              </div>
              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#fff', border: '1px solid #e2e8f0', padding: '0 0.75rem', borderRadius: '8px', height: '36px' }}>
-                  <Calendar size={14} style={{ color: '#94a3b8' }} />
                   <input type="date" style={{ width: '110px', border: 'none', background: 'transparent', padding: 0, fontSize: '0.8125rem', color: '#1e293b', fontWeight: 600, outline: 'none' }} value={dateFrom} onChange={e => setDateFrom(e.target.value)} />
                   <span style={{ color: '#cbd5e1' }}>–</span>
                   <input type="date" style={{ width: '110px', border: 'none', background: 'transparent', padding: 0, fontSize: '0.8125rem', color: '#1e293b', fontWeight: 600, outline: 'none' }} value={dateTo} onChange={e => setDateTo(e.target.value)} />
@@ -498,8 +492,7 @@ export default function ReportsPage() {
               </>
             ) : (
               <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                 <History size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1.5rem' }} />
-                 <div className="empty-state-message" style={{ color: '#94a3b8' }}>Логістичних рухів не знайдено за вказаними параметрами.</div>
+                 <p>Записів не знайдено.</p>
               </div>
             )}
           </div>

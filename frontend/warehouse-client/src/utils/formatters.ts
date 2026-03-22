@@ -1,17 +1,17 @@
 export const mapUnit = (unit?: string): string => {
-  if (!unit) return '—';
+  if (!unit) return '-';
   const u = unit.toUpperCase();
   const map: Record<string, string> = {
     'PCS': 'шт.',
-    'KG': 'кг',
+    'KG': 'кг.',
     'PACK': 'уп.',
-    'LITERS': 'л',
-    'L': 'л',
+    'LITERS': 'л.',
+    'L': 'л.',
     'BOX': 'ящ.',
-    'TON': 'т',
-    'GRAMS': 'г',
-    'ML': 'мл',
-    'M3': 'м³'
+    'TON': 'т.',
+    'GRAMS': 'г.',
+    'ML': 'мл.',
+    'M3': 'м³.'
   };
   return map[u] || unit;
 };

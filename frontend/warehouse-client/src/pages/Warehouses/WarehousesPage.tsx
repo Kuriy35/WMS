@@ -132,7 +132,7 @@ export default function WarehousesPage() {
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <button className="btn btn-primary" onClick={handleOpenCreate}>
-            <Plus size={18} /> Створити склад
+            Створити склад
           </button>
         </div>
       </div>
@@ -183,7 +183,7 @@ export default function WarehousesPage() {
                 onClick={() => { setFilterCity(''); setFilterOccupancy(''); setFilterManagerId(''); setSearch(''); }}
                 style={{ fontSize: '0.8125rem', color: '#64748b' }}
               >
-                Скинути
+                <X size={14} /> Скинути
               </button>
             )}
          </div>
@@ -211,13 +211,10 @@ export default function WarehousesPage() {
                     <div style={{ padding: '2rem', flex: 1, display: 'flex', flexDirection: 'column' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '1.75rem' }}>
                         <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
-                            <div style={{ width: '56px', height: '56px', borderRadius: '14px', background: '#f8fafc', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', border: '1px solid #e2e8f0' }}>
-                              <Warehouse size={28} />
-                            </div>
                             <div>
                               <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: '#1e293b', letterSpacing: '-0.01em' }}>{w.name}</h3>
                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#64748b', fontSize: '0.8125rem', marginTop: '0.2rem' }}>
-                                <MapPin size={14} style={{ color: '#94a3b8' }} /> {w.city}, {w.address}
+                                {w.city}, {w.address}
                               </div>
                             </div>
                         </div>
@@ -238,14 +235,12 @@ export default function WarehousesPage() {
 
                       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem', marginBottom: '2.5rem' }}>
                          <div style={{ padding: '1rem', borderRadius: '12px', background: '#f8fafc', display: 'flex', alignItems: 'center', gap: '1rem', border: '1px solid #f1f5f9' }}>
-                            <Layers size={20} style={{ color: '#94a3b8' }} />
                             <div>
                                <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Комірки</div>
                                <div style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#1e293b' }}>{w.cellsCount || 0}</div>
                             </div>
                         </div>
                          <div style={{ padding: '1rem', borderRadius: '12px', background: '#f8fafc', display: 'flex', alignItems: 'center', gap: '1rem', border: '1px solid #f1f5f9' }}>
-                            <User size={20} style={{ color: '#94a3b8' }} />
                             <div>
                                <div style={{ fontSize: '0.65rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Керівник</div>
                                <div className="truncate" style={{ fontWeight: 800, fontSize: '0.9375rem', color: '#1e293b', maxWidth: '100px' }}>{w.managerName?.split(' ')[0] || 'Не призначено'}</div>
@@ -253,10 +248,14 @@ export default function WarehousesPage() {
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '1rem', marginTop: 'auto' }}>
-                        <button className="btn btn-primary" style={{ flex: 1, height: '44px', fontWeight: 700 }} onClick={() => navigate(`/warehouses/${w.id}`)}>Детальніше</button>
-                        <button className="btn btn-ghost" onClick={(e) => handleOpenEdit(e, w)} style={{ width: '44px', height: '44px', padding: 0, color: '#64748b', border: '1px solid #e2e8f0' }}><Pencil size={18} /></button>
-                        <button className="btn btn-ghost" onClick={(e) => handleDelete(e, w.id)} disabled={deleteWarehouse.isPending} style={{ width: '44px', height: '44px', padding: 0, color: '#dc2626', border: '1px solid #fee2e2' }}><Trash size={18} /></button>
+                      <div style={{ display: 'flex', gap: '0.4rem', marginTop: 'auto' }}>
+                        <button className="btn btn-primary" style={{ flex: 1, height: '40px', fontSize: '0.8125rem' }} onClick={() => navigate(`/warehouses/${w.id}`)}>Деталі</button>
+                        <button className="btn btn-ghost" onClick={(e) => handleOpenEdit(e, w)} style={{ padding: '0 0.6rem', height: '40px', color: '#64748b', fontSize: '0.8125rem', fontWeight: 600 }}>
+                          <Pencil size={14} />
+                        </button>
+                        <button className="btn btn-ghost" onClick={(e) => handleDelete(e, w.id)} disabled={deleteWarehouse.isPending} style={{ padding: '0 0.6rem', height: '40px', color: '#dc2626', fontSize: '0.8125rem', fontWeight: 600 }}>
+                          <Trash2 size={14} />
+                        </button>
                       </div>
                     </div>
                   </div>
@@ -269,8 +268,7 @@ export default function WarehousesPage() {
           </>
         ) : (
            <div className="card" style={{ padding: '8rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #e2e8f0', background: 'transparent' }}>
-            <Warehouse size={64} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '2rem' }} />
-            <div style={{ color: '#94a3b8', fontSize: '1.125rem', fontWeight: 600 }}>Складів не знайдено.</div>
+            <p>Записів не знайдено.</p>
             <button className="btn btn-primary" onClick={handleOpenCreate} style={{ marginTop: '2.5rem', padding: '0.75rem 2.5rem' }}>
               Додати склад
             </button>
@@ -286,7 +284,7 @@ export default function WarehousesPage() {
                   <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>{editingWarehouse ? 'Редагувати склад' : 'Додати склад'}</h2>
                   <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Налаштуйте параметри складу та відповідальність.</p>
                </div>
-               <button onClick={() => setIsModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8' }}><X size={24} /></button>
+               <button onClick={() => setIsModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8', fontWeight: 700 }}>Закрити</button>
             </div>
             
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
@@ -322,7 +320,7 @@ export default function WarehousesPage() {
               <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setIsModalOpen(false)}>Скасувати</button>
                 <button className="btn btn-primary" type="submit" style={{ padding: '0 2.5rem' }} disabled={createWarehouse.isPending || updateWarehouse.isPending}>
-                   {createWarehouse.isPending || updateWarehouse.isPending ? 'Збереження...' : (editingWarehouse ? 'Зберегти зміни' : 'Створити склад')}
+                   <Check size={16} /> {createWarehouse.isPending || updateWarehouse.isPending ? 'Збереження...' : 'Зберегти'}
                 </button>
               </div>
             </form>

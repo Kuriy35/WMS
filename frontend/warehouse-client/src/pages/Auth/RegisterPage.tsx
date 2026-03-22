@@ -38,9 +38,6 @@ export default function RegisterPage() {
     <div className="login-container">
       <div className="login-card-wrapper" style={{ maxWidth: '480px' }}>
         <div className="login-branding">
-          <div className="login-logo-box">
-             <Warehouse size={32} />
-          </div>
           <h1 className="login-main-title">Створити обліковий запис</h1>
           <p className="login-description-text">Зареєструйтеся для доступу до складської системи</p>
         </div>
@@ -49,7 +46,6 @@ export default function RegisterPage() {
            <div className="input-field-group">
             <label className="field-label-text">Повне ім'я</label>
             <div className="field-input-container">
-              <User size={18} className="field-icon" />
               <input
                 className="field-input-box"
                 type="text"
@@ -64,7 +60,6 @@ export default function RegisterPage() {
           <div className="input-field-group">
             <label className="field-label-text">Ім'я користувача</label>
             <div className="field-input-container">
-              <Fingerprint size={18} className="field-icon" />
               <input
                 className="field-input-box"
                 type="text"
@@ -79,7 +74,6 @@ export default function RegisterPage() {
           <div className="input-field-group">
             <label className="field-label-text">Електронна пошта</label>
             <div className="field-input-container">
-              <Mail size={18} className="field-icon" />
               <input
                 className="field-input-box"
                 type="email"
@@ -94,7 +88,6 @@ export default function RegisterPage() {
           <div className="input-field-group">
             <label className="field-label-text">Номер телефону</label>
             <div className="field-input-container">
-              <Phone size={18} className="field-icon" />
               <input
                 className="field-input-box"
                 type="tel"
@@ -108,7 +101,6 @@ export default function RegisterPage() {
           <div className="input-field-group">
             <label className="field-label-text">Пароль</label>
             <div className="field-input-container">
-              <Lock size={18} className="field-icon" />
               <input
                 className="field-input-box"
                 type="password"
@@ -122,7 +114,6 @@ export default function RegisterPage() {
 
           {error && (
             <div className="login-status-error">
-              <ShieldAlert size={18} /> 
               <span>{error}</span>
             </div>
           )}
@@ -140,7 +131,6 @@ export default function RegisterPage() {
             ) : (
               <div className="flex-center-gap">
                 <span>Зареєструватися</span>
-                <ArrowRight size={18} />
               </div>
             )}
           </button>

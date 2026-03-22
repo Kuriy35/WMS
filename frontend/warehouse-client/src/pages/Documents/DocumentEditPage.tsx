@@ -320,7 +320,6 @@ export default function DocumentEditPage() {
 
       {error && (
         <div className="card" style={{ borderLeft: '4px solid #ef4444', backgroundColor: '#fef2f2', display: 'flex', alignItems: 'center', gap: '1.25rem', padding: '1.5rem', marginBottom: '2.5rem', border: '1px solid #fee2e2' }}>
-          <ShieldAlert size={24} style={{ color: '#ef4444' }} />
           <p style={{ margin: 0, color: '#b91c1c', fontWeight: 700, fontSize: '0.9375rem' }}>ПОМИЛКА: {error}</p>
         </div>
       )}
@@ -424,7 +423,7 @@ export default function DocumentEditPage() {
 
               <div style={{ gridColumn: 'span 2', display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
                 <button type="button" className="btn btn-primary" onClick={() => setStep(2)} style={{ padding: '0 1.5rem', height: '36px', fontSize: '0.875rem', fontWeight: 600, background: '#1e293b', color: '#fff', border: 'none', borderRadius: '6px' }}>
-                  Створити специфікацію товару <ArrowRight size={16} style={{ marginLeft: '0.5rem' }} />
+                  Створити специфікацію товару
                 </button>
               </div>
             </div>
@@ -535,7 +534,7 @@ export default function DocumentEditPage() {
                                 marginTop: '0.25rem',
                                 textTransform: 'uppercase'
                               }}>
-                                <AlertCircle size={10} /> Нестача: {(d.quantity - d.availableQty).toLocaleString()}
+                                Нестача: {(d.quantity - d.availableQty).toLocaleString()}
                               </div>
                             )}
                           </div>
@@ -554,8 +553,8 @@ export default function DocumentEditPage() {
                            {((d.quantity || 0) * (d.pricePerUnit || 0)).toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴
                         </td>
                         <td style={{ textAlign: 'center' }}>
-                          <button type="button" className="btn btn-ghost" onClick={() => removeRow(i)} style={{ color: '#ef4444', border: '1px solid #fee2e2', padding: '0.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                             <Trash size={16} strokeWidth={2.5} />
+                          <button type="button" className="btn btn-ghost" onClick={() => removeRow(i)} style={{ color: '#ef4444', border: '1px solid #fee2e2', padding: '0.25rem 0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}>
+                             Видалити
                           </button>
                         </td>
                       </tr>
@@ -567,10 +566,10 @@ export default function DocumentEditPage() {
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                     <button type="button" className="btn btn-ghost" onClick={addRow} style={{ border: '1px dashed #cbd5e1', padding: '0.5rem 1.5rem', background: '#f8fafc', fontSize: '0.875rem' }}>
-                      <Plus size={16} style={{ marginRight: '0.5rem' }} /> Додати товар
+                      Додати товар
                     </button>
                     <button type="button" className="btn btn-ghost btn-sm" onClick={() => setStep(1)} style={{ color: '#64748b', fontSize: '0.875rem', padding: '0.5rem 1.5rem' }}>
-                      <ArrowLeft size={16} style={{ marginRight: '0.5rem' }} /> Повернутися до основної інформації
+                      Повернутися до основної інформації
                     </button>
                 </div>
                 

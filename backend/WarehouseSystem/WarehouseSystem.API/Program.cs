@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Npgsql;
 using Npgsql.NameTranslation;
+using NpgsqlTypes;
 using WarehouseSystem.API.Middleware;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Infrastructure.Auth;
@@ -43,17 +44,19 @@ builder.Configuration.AddEnvironmentVariables();
 // This is required because "user" is a PostgreSQL reserved word, and without
 // an explicit search path the table cannot be resolved from just FROM "user".
 var connStr = builder.Configuration.GetConnectionString("Default")!;
+
 var dataSourceBuilder = new NpgsqlDataSourceBuilder(connStr);
 dataSourceBuilder.ConnectionStringBuilder.SearchPath = "public";
 
 // Map PostgreSQL enum types <-> C# enums (required for writes)
 var enumNameTranslator = new NpgsqlSnakeCaseNameTranslator();
+var upperCaseTranslator = new UpperCaseNameTranslator();
 dataSourceBuilder.MapEnum<ProductUnit>("product_unit", enumNameTranslator);
 dataSourceBuilder.MapEnum<CounterpartyType>("counterparty_type", enumNameTranslator);
 dataSourceBuilder.MapEnum<DocumentType>("document_type", enumNameTranslator);
 dataSourceBuilder.MapEnum<DocumentStatus>("document_status", enumNameTranslator);
 dataSourceBuilder.MapEnum<InventoryStatus>("inventory_status", enumNameTranslator);
-dataSourceBuilder.MapEnum<ActionType>("action_type", enumNameTranslator);
+dataSourceBuilder.MapEnum<ActionType>("action_type", upperCaseTranslator);
 var dataSource = dataSourceBuilder.Build();
 
 builder.Services.AddSingleton<AuditSessionInterceptor>();
@@ -135,3 +138,12 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+// ── Custom Translators (Must be at the end of the file with top-level statements) ──
+
+// Custom translator for ALL CAPS enums (required for PG triggers which use TG_OP)
+public class UpperCaseNameTranslator : INpgsqlNameTranslator
+{
+    public string TranslateMemberName(string clrName) => clrName.ToUpper();
+    public string TranslateTypeName(string clrName) => clrName.ToLower();
+}
