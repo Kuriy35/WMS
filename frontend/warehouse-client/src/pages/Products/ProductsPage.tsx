@@ -6,17 +6,10 @@ import {
 import { ProductSummary } from '../../types';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
-import {
-  Search, Plus, Filter, X, Box, Info, Package,
-  Eye, Pencil, Trash2, Tag, Layers, Activity,
-  ShieldAlert, Calendar, Share2, ExternalLink,
-  ChevronRight, Calculator, FileText,
-  AlertTriangle, ShieldCheck, MapPin, Check, Clock
-} from 'lucide-react';
+import { Search, Eye, Pencil, Trash2, X, Check } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import { extractError, mapUnit } from '../../utils/formatters';
 import TableFooter from '../../components/TableFooter';
-import { format } from 'date-fns';
 
 function ProductDetailsModal({ productId, onClose }: { productId: number, onClose: () => void }) {
   const { data, isLoading } = useProductFullDetail(productId);

@@ -1,5 +1,4 @@
-using WarehouseSystem.Application.DTOs.Batches;
-using WarehouseSystem.Application.DTOs.Common;
+using WarehouseSystem.Application.DTOs;
 
 namespace WarehouseSystem.Application.Interfaces;
 

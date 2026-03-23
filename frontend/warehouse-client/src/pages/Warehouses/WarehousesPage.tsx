@@ -5,11 +5,7 @@ import {
 } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
-import { 
-  Trash2, Plus, Search, Filter, Warehouse, 
-  MapPin, User, Layers, Check, X, Pencil, Trash,
-  Cpu, Activity, Radio
-} from 'lucide-react';
+import { Trash2, Search, Check, X, Pencil } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';

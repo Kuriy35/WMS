@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { UserPlus, Lock, User, Mail, Phone, ArrowRight, ShieldAlert, Warehouse, Fingerprint } from 'lucide-react';
 import toast from 'react-hot-toast';
 import api from '../../api/client';
 import './LoginPage.css';

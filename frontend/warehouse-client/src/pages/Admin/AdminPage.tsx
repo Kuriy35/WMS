@@ -4,12 +4,9 @@ import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
-  X, Plus, Search, 
+  X, Search, 
   Trash2, 
-  Database, User, Mail, 
-  Phone,
-  UserCheck,
-  Lock, RefreshCw, ArrowLeft, Terminal,
+  ArrowLeft,
   Pencil, Check
 } from 'lucide-react';
 import api from '../../api/client';

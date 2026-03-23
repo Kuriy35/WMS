@@ -1,4 +1,4 @@
-using WarehouseSystem.Application.DTOs.Auth;
+using WarehouseSystem.Application.DTOs;
 
 namespace WarehouseSystem.Application.Interfaces;
 

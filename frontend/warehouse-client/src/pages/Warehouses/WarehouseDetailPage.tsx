@@ -4,17 +4,9 @@ import {
 } from '../../hooks/queries';
 import { mapUnit, extractError } from '../../utils/formatters';
 import { 
-  ArrowLeft, Warehouse as WarehouseIcon, MapPin, Box, Database, 
-  AlertCircle, Users, Pencil, Trash2, Plus, X, Search, 
-  Activity, Layers, Info, CheckCircle2, Package, 
-  User, BarChart3, Settings, ShieldCheck, 
-  ArrowUpRight, AlertTriangle, Zap, Terminal,
-  Maximize2, LayoutGrid, Gauge, BoxSelect,
-  MoreVertical, Share2, MapPinned,
-  UserCheck, ShieldAlert,
-  ArrowRight, FileText, Layout, Check
+  Pencil, Trash2, X, Search, Check
 } from 'lucide-react';
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import toast from 'react-hot-toast';
 import { useDebounce } from '../../hooks/useDebounce';
 import TableSkeleton from '../../components/TableSkeleton';

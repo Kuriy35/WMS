@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
-using Npgsql;
 using WarehouseSystem.Application.Interfaces;
 
 namespace WarehouseSystem.Infrastructure.Data;
@@ -27,16 +26,13 @@ public class AuditSessionInterceptor(IServiceProvider serviceProvider) : SaveCha
         string? userId = null;
         string? ip = null;
 
-        try
+        var scopeFactory = serviceProvider.GetService<IServiceScopeFactory>();
+        if (scopeFactory != null)
         {
-            using var scope = serviceProvider.CreateScope();
+            using var scope = scopeFactory.CreateScope();
             var currentUser = scope.ServiceProvider.GetService<ICurrentUserService>();
             userId = currentUser?.UserId?.ToString();
-            ip     = currentUser?.IpAddress;
-        }
-        catch
-        {
-            // Outside HTTP context (migrations, seeding) — skip silently
+            ip = currentUser?.IpAddress;
         }
 
         var conn = ctx.Database.GetDbConnection();

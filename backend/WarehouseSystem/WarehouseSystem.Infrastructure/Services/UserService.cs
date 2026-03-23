@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using WarehouseSystem.Application.DTOs.Common;
-using WarehouseSystem.Application.DTOs.Users;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Infrastructure.Data;
@@ -13,7 +12,7 @@ public class UserService(AppDbContext db, ICurrentUserService currentUser) : IUs
     {
         var q = db.Users.IgnoreQueryFilters().Include(u => u.Role).AsQueryable();
         if (!string.IsNullOrEmpty(role))
-            q = q.Where(u => u.Role.Name.ToLower() == role.ToLower());
+            q = q.Where(u => u.Role.Name.Equals(role, StringComparison.CurrentCultureIgnoreCase));
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -54,12 +53,12 @@ public class UserService(AppDbContext db, ICurrentUserService currentUser) : IUs
             ?? throw new InvalidOperationException($"Role {roleName} not found.");
 
         var hash = BCrypt.Net.BCrypt.HashPassword(request.Password, 12);
-        var u = new User 
-        { 
-            Username = request.Username, 
-            PasswordHash = hash, 
-            FullName = request.FullName, 
-            Email = request.Email, 
+        var u = new User
+        {
+            Username = request.Username,
+            PasswordHash = hash,
+            FullName = request.FullName,
+            Email = request.Email,
             RoleId = role.Id,
             Phone = request.Phone,
             IsSystem = isFirstUser // Mark first admin as system user

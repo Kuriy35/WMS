@@ -1,7 +1,5 @@
-using System.Linq;
 using Microsoft.EntityFrameworkCore;
-using WarehouseSystem.Application.DTOs.Common;
-using WarehouseSystem.Application.DTOs.Warehouses;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Infrastructure.Data;
@@ -30,8 +28,12 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
         }
 
         var data = await query
-            .Select(w => new {
-                w.Id, w.Name, w.City, w.Address,
+            .Select(w => new
+            {
+                w.Id,
+                w.Name,
+                w.City,
+                w.Address,
                 TotalCapacity = w.Cells.Sum(c => (decimal?)c.MaxCapacity) ?? 0,
                 ManagerId = w.Manager != null ? (int?)w.Manager.Id : null,
                 ManagerName = w.Manager != null ? w.Manager.FullName : null,
@@ -76,20 +78,20 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
     {
         var w = await db.Warehouses.Include(w => w.Manager).Include(w => w.Cells)
             .FirstOrDefaultAsync(w => w.Id == id) ?? throw new KeyNotFoundException($"Warehouse {id} not found.");
-        return new WarehouseDetailResponse(w.Id, w.Name, w.Address, w.City, 
+        return new WarehouseDetailResponse(w.Id, w.Name, w.Address, w.City,
             w.Cells.Sum(c => c.MaxCapacity),
             w.Manager != null ? new ManagerRef(w.Manager.Id, w.Manager.FullName) : null,
             w.Cells.Select(c => new StorageCellSummary(c.Id, c.Name, c.MaxCapacity, c.WarehouseId)));
     }
 
-    public async Task<int> CreateAsync(CreateWarehouseRequest request)
+    public async Task<int> CreateAsync(WarehouseRequest request)
     {
 
-        var w = new Warehouse 
-        { 
-            Name = request.Name, 
-            Address = request.Address, 
-            City = request.City, 
+        var w = new Warehouse
+        {
+            Name = request.Name,
+            Address = request.Address,
+            City = request.City,
             ManagerId = request.ManagerId,
             Cells = request.Cells?.Select(c => new StorageCell { Name = c.Name, MaxCapacity = c.MaxCapacity }).ToList() ?? []
         };
@@ -98,9 +100,9 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
         return w.Id;
     }
 
-    public async Task UpdateAsync(int id, UpdateWarehouseRequest request)
+    public async Task UpdateAsync(int id, WarehouseRequest request)
     {
-        var w = await db.Warehouses.FirstOrDefaultAsync(x => x.Id == id) 
+        var w = await db.Warehouses.FirstOrDefaultAsync(x => x.Id == id)
             ?? throw new KeyNotFoundException($"Warehouse {id} not found.");
 
         w.Name = request.Name; w.Address = request.Address; w.City = request.City;
@@ -109,17 +111,17 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
         await db.SaveChangesAsync();
     }
 
-    public async Task AddCellAsync(int warehouseId, CreateStorageCellRequest request)
+    public async Task AddCellAsync(int warehouseId, StorageCellRequest request)
     {
         var cell = new StorageCell { Name = request.Name, MaxCapacity = request.MaxCapacity, WarehouseId = warehouseId };
         db.StorageCells.Add(cell);
         await db.SaveChangesAsync();
     }
 
-    public async Task UpdateCellAsync(int cellId, UpdateStorageCellRequest request)
+    public async Task UpdateCellAsync(int cellId, StorageCellRequest request)
     {
         var cell = await db.StorageCells.FindAsync(cellId) ?? throw new KeyNotFoundException($"Cell {cellId} not found.");
-        
+
         var currentLoad = await db.Stocks
             .Where(s => s.CellId == cellId)
             .SumAsync(s => (decimal?)(s.Quantity * s.Batch.Product.UnitVolume)) ?? 0;

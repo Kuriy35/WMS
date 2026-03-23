@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using WarehouseSystem.Application.DTOs.Categories;
-using WarehouseSystem.Application.DTOs.Common;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Infrastructure.Data;
@@ -35,7 +34,7 @@ public class CategoryService(AppDbContext db) : ICategoryService
         return new CategoryResponse(c.Id, c.Name, c.Description, c.Count);
     }
 
-    public async Task<int> CreateAsync(CreateCategoryRequest request)
+    public async Task<int> CreateAsync(CategoryRequest request)
     {
         var c = new Category { Name = request.Name, Description = request.Description };
         db.Categories.Add(c);
@@ -43,7 +42,7 @@ public class CategoryService(AppDbContext db) : ICategoryService
         return c.Id;
     }
 
-    public async Task UpdateAsync(int id, UpdateCategoryRequest request)
+    public async Task UpdateAsync(int id, CategoryRequest request)
     {
         var c = await db.Categories.FindAsync(id) ?? throw new KeyNotFoundException($"Category {id} not found.");
         c.Name = request.Name; c.Description = request.Description;

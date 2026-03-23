@@ -3,9 +3,7 @@ import { useCategories, useCreateCategory, useDeleteCategory, useUpdateCategory 
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
-  Trash2, Plus, Search, X, Package, 
-  Layers, CheckCircle2, MoreVertical,
-  Database, Box, FileText, Filter, Pencil, Check
+  Trash2, Search, X, Pencil, Check
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';

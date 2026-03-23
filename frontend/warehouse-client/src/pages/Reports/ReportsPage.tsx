@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { 
   useStockSummary, useExpiringBatches, useExpiredBatchesReport, 
   useCellUtilization, useDocumentHistory, 
-  useWarehouses, useCategories 
+  useWarehouses 
 } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
 import { format } from 'date-fns';
@@ -11,10 +11,7 @@ import { mapUnit } from '../../utils/formatters';
 import api from '../../api/client';
 import toast from 'react-hot-toast';
 import { 
-  Download, Search, Warehouse, AlertTriangle, 
-  Clock, BarChart3, Filter, Calendar, Activity, 
-  Layers, FileText, MapPin, ShieldAlert,
-  ArrowRight, History, Box, ShieldCheck, CheckCircle2
+  Download, Search
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
@@ -24,21 +21,14 @@ export default function ReportsPage() {
   
   const [stockSearch, setStockSearch] = useState('');
   const debouncedStockSearch = useDebounce(stockSearch, 300);
-  const [stockCategory, setStockCategory] = useState('');
   const [stockPage, setStockPage] = useState(1);
   const [stockPageSize, setStockPageSize] = useState(10); // Standardized to 10
-
-  const [expiredSearch, setExpiredSearch] = useState('');
-  const debouncedExpiredSearch = useDebounce(expiredSearch, 300);
-  const [expiredCategory, setExpiredCategory] = useState('');
+  
   const [expiredPage, setExpiredPage] = useState(1);
-  const [expiredPageSize, setExpiredPageSize] = useState(10); 
+  const [expiredPageSize] = useState(10); 
 
-  const [expiringSearch, setExpiringSearch] = useState('');
-  const debouncedExpiringSearch = useDebounce(expiringSearch, 300);
-  const [expiringCategory, setExpiringCategory] = useState('');
   const [expiringPage, setExpiringPage] = useState(1);
-  const [expiringPageSize, setExpiringPageSize] = useState(10);
+  const [expiringPageSize] = useState(10);
 
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
@@ -48,15 +38,15 @@ export default function ReportsPage() {
   const { data: stockData, isFetching: isStockFetching } = useStockSummary(
     warehouseId ? Number(warehouseId) : undefined,
     debouncedStockSearch || undefined,
-    stockCategory ? Number(stockCategory) : undefined,
+    undefined,
     stockPage,
     stockPageSize
   );
 
   const { data: expiredData, isFetching: isExpiredFetching } = useExpiredBatchesReport(
     warehouseId ? Number(warehouseId) : undefined,
-    debouncedExpiredSearch || undefined,
-    expiredCategory ? Number(expiredCategory) : undefined,
+    undefined,
+    undefined,
     expiredPage,
     expiredPageSize
   );
@@ -64,8 +54,8 @@ export default function ReportsPage() {
   const { data: expiringData, isFetching: isExpiringFetching } = useExpiringBatches(
     30,
     warehouseId ? Number(warehouseId) : undefined,
-    debouncedExpiringSearch || undefined,
-    expiringCategory ? Number(expiringCategory) : undefined,
+    undefined,
+    undefined,
     expiringPage,
     expiringPageSize
   );
@@ -81,12 +71,9 @@ export default function ReportsPage() {
   const { data: cellUtil = [] } = useCellUtilization(warehouseId ? Number(warehouseId) : undefined);
   const { data: rawWarehouses } = useWarehouses(1, 100);
   const warehouses = rawWarehouses?.items || [];
-  const { data: rawCategories } = useCategories(1, 100);
-  const categories = rawCategories?.items || [];
-
-  useEffect(() => { setStockPage(1); }, [debouncedStockSearch, stockCategory, warehouseId]);
-  useEffect(() => { setExpiredPage(1); }, [debouncedExpiredSearch, expiredCategory, warehouseId]);
-  useEffect(() => { setExpiringPage(1); }, [debouncedExpiringSearch, expiringCategory, warehouseId]);
+  useEffect(() => { setStockPage(1); }, [debouncedStockSearch, warehouseId]);
+  useEffect(() => { setExpiredPage(1); }, [warehouseId]);
+  useEffect(() => { setExpiringPage(1); }, [warehouseId]);
   useEffect(() => { setDocPage(1); }, [dateFrom, dateTo, warehouseId]);
 
   const handleExport = async (endpoint: string, filename: string, params: any) => {
@@ -167,7 +154,7 @@ export default function ReportsPage() {
                     onChange={e => setStockSearch(e.target.value)}
                  />
                </div>
-               <button className="btn btn-ghost" style={{ height: '36px', padding: '0 1rem', fontSize: '0.8125rem', color: '#64748b', backgroundColor: '#fff', border: '1px solid #e2e8f0' }} onClick={() => handleExport('/reports/stock-summary/export', `stock_report_${format(new Date(), 'yyyyMMdd')}.csv`, { warehouseId, search: stockSearch, categoryId: stockCategory })}>
+               <button className="btn btn-ghost" style={{ height: '36px', padding: '0 1rem', fontSize: '0.8125rem', color: '#64748b', backgroundColor: '#fff', border: '1px solid #e2e8f0' }} onClick={() => handleExport('/reports/stock-summary/export', `stock_report_${format(new Date(), 'yyyyMMdd')}.csv`, { warehouseId, search: stockSearch })}>
                  <Download size={14} /> Експорт CSV
                </button>
              </div>

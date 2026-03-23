@@ -3,18 +3,11 @@ import { useState, useEffect } from 'react';
 import { useInventory, useInventoryLines, useUpdateInventoryLine, useCompleteInventory, useCancelInventory } from '../../hooks/queries';
 import toast from 'react-hot-toast';
 import { 
-  ArrowLeft, CheckCircle2, XCircle, Save, 
-  ClipboardCheck, Warehouse as WarehouseIcon, 
-  Clock, Calendar, User, FileText, AlertTriangle, 
-  ChevronRight, Database, Activity, ShieldCheck,
-  Zap, BarChart3, Calculator, Terminal, Binary,
-  Scan, Fingerprint, MapPin, Cpu, Boxes, Box,
-  ChevronLeft, Signal, ShieldAlert, Radio, Laptop,
-  Edit3, PenTool, Hash, Info, Edit, Trash, Check
+  ArrowLeft, CheckCircle2, Check
 } from 'lucide-react';
 import TableFooter from '../../components/TableFooter';
 import { format } from 'date-fns';
-import { extractError, mapUnit } from '../../utils/formatters';
+import { extractError } from '../../utils/formatters';
 
 export default function InventoryDetailPage() {
   const { id } = useParams<{ id: string }>();

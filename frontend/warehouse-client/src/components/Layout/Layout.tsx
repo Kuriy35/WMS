@@ -4,10 +4,9 @@ import { useAuthStore } from '../../stores/authStore';
 import { useLogout, useUpdateProfile, useChangePassword } from '../../hooks/queries';
 import toast from 'react-hot-toast';
 import { 
-  BarChart3, Warehouse, Folders, Package, Users, 
+  Warehouse, Folders, Package, Users, 
   FileText, ClipboardCheck, Database, TrendingUp, 
-  Settings, History, LogOut, X, Shield, Lock, AlertCircle,
-  ShieldCheck, LayoutGrid, Zap, User, UserCheck, KeyRound
+  Settings, History, LayoutGrid
 } from 'lucide-react';
 import './Layout.css';
 

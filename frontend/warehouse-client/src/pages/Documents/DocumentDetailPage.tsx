@@ -3,32 +3,14 @@ import { useDocument, useCompleteDocument, useCancelDocument } from '../../hooks
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
-  ArrowLeft, CheckCircle2, XCircle, FileText,
-  Calendar, User, Package, AlertCircle,
-  Warehouse, ArrowRight, Printer, Share2, Layers,
-  Briefcase, ArrowUpRight, ArrowDownLeft, ArrowLeftRight, X,
-  ExternalLink, Download, ShieldAlert,
-  Binary, MapPin, Boxes, Box,
-  ChevronRight, Radio, Hash,
-  Edit, Trash, Check, Info, Eye, Clock, LayoutGrid
+  ArrowLeft, CheckCircle2, XCircle, Clock
 } from 'lucide-react';
 import { mapUnit, extractError } from '../../utils/formatters';
-import api from '../../api/client';
 
 const STATUS_CONFIG: Record<string, { label: string, icon: any, class: string }> = {
   draft: { label: 'Чернетка', icon: Clock, class: 'badge-warning' },
   completed: { label: 'Завершено', icon: CheckCircle2, class: 'badge-completed' },
   cancelled: { label: 'Скасовано', icon: XCircle, class: 'badge-cancelled' }
-};
-
-
-
-const TYPE_CONFIG: Record<string, { label: string, icon: any, class: string }> = {
-  inbound: { label: 'Прихід', icon: ArrowDownLeft, class: 'text-success' },
-  outbound: { label: 'Відвантаження', icon: ArrowUpRight, class: 'text-danger' },
-  transfer: { label: 'Переміщення', icon: ArrowLeftRight, class: 'text-primary' },
-  write_off: { label: 'Списання', icon: X, class: 'text-warning' },
-  writeoff: { label: 'Списання', icon: X, class: 'text-warning' }
 };
 
 export default function DocumentDetailPage() {
@@ -97,7 +79,6 @@ export default function DocumentDetailPage() {
   );
 
   const s = STATUS_CONFIG[doc.status.toLowerCase()] || STATUS_CONFIG.draft;
-  const t = TYPE_CONFIG[doc.type.toLowerCase()] || { label: doc.type, icon: FileText, class: '' };
   const isDraft = doc.status.toLowerCase() === 'draft';
   const isWriteOff = doc.type.toLowerCase() === 'write_off';
   const isInbound = doc.type.toLowerCase() === 'inbound';

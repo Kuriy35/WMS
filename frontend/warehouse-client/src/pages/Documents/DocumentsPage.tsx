@@ -6,15 +6,10 @@ import { format } from 'date-fns';
 import { uk } from 'date-fns/locale';
 import toast from 'react-hot-toast';
 import { 
-  CheckCircle2, XCircle, Filter, 
-  Search, Plus, FileText, ArrowRight, 
-  ArrowLeftRight, Download, Inbox, 
-  RefreshCw, ClipboardList, Clock, User, Warehouse,
-  Zap, ShieldCheck, Activity, Layers, ListFilter,
-  ArrowUpRight, ArrowDownLeft, X, Terminal, 
-  Binary, Scan, Fingerprint, MapPinned, Cpu, Boxes, Box,
-  ChevronRight, Radio, Laptop, Signal, ShieldAlert,
-  Edit, Trash2, Check, Info, Eye, ShieldQuestion, AlertCircle
+  CheckCircle2, XCircle, Search, 
+  FileText, ArrowLeftRight, Clock,
+  ArrowUpRight, ArrowDownLeft, X,
+  Eye, Check, Trash2
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';

@@ -59,12 +59,12 @@ export interface DashboardSummary {
   totalProducts: number; 
   totalDraftDocuments: number; 
   lowStockCount: number; 
-  expiringSoonCount: number; 
+  expiringCount: number; 
   expiredCount: number; 
   warehouseLoads: { warehouseName: string; utilization: number }[]; 
   recentDocuments: { id: number; type: string; status: string; dateCreated: string; createdBy: string; number: string }[]; 
   lowStockItems: any[];
-  expiringSoonBatches: PagedResult<ExpiringBatchDto>;
+  expiringBatches: PagedResult<ExpiringBatchDto>;
   expiredBatches: PagedResult<ExpiringBatchDto>; // backend maps to same DTO for simplicity in summary
 }
 

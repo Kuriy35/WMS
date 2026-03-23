@@ -1,16 +1,9 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Net.Http;
 using System.Text.Json;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Domain.Enums;
 using WarehouseSystem.Application.DTOs;
-using WarehouseSystem.Application.DTOs.Documents;
 using WarehouseSystem.Infrastructure.Data;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
@@ -28,31 +21,31 @@ public static class InitProgress
     private static readonly List<string> _technicalLogs = new();
     private static bool _isRunning = false;
 
-    public static string CurrentStage 
-    { 
-        get { lock(_lock) return _currentStage; }
-        private set { lock(_lock) _currentStage = value; }
+    public static string CurrentStage
+    {
+        get { lock (_lock) return _currentStage; }
+        private set { lock (_lock) _currentStage = value; }
     }
 
-    public static List<string> CompletedStages 
-    { 
-        get { lock(_lock) return _completedStages.ToList(); } 
+    public static List<string> CompletedStages
+    {
+        get { lock (_lock) return _completedStages.ToList(); }
     }
 
-    public static List<string> TechnicalLogs 
-    { 
-        get { lock(_lock) return _technicalLogs.ToList(); } 
+    public static List<string> TechnicalLogs
+    {
+        get { lock (_lock) return _technicalLogs.ToList(); }
     }
 
-    public static bool IsRunning 
-    { 
-        get { lock(_lock) return _isRunning; }
-        private set { lock(_lock) _isRunning = value; }
+    public static bool IsRunning
+    {
+        get { lock (_lock) return _isRunning; }
+        private set { lock (_lock) _isRunning = value; }
     }
 
     public static void Start()
     {
-        lock(_lock)
+        lock (_lock)
         {
             _isRunning = true;
             _currentStage = "Starting-Stage";
@@ -63,7 +56,7 @@ public static class InitProgress
 
     public static void SetStage(string stage)
     {
-        lock(_lock)
+        lock (_lock)
         {
             if (!string.IsNullOrEmpty(_currentStage) && _currentStage != "Starting-Stage" && _currentStage != "Idle-Stage" && !_completedStages.Contains(_currentStage))
                 _completedStages.Add(_currentStage);
@@ -76,7 +69,7 @@ public static class InitProgress
     {
         var timestamp = DateTime.Now.ToString("HH:mm:ss");
         var logEntry = $"[{timestamp}]-{message}";
-        lock(_lock)
+        lock (_lock)
         {
             _technicalLogs.Add(logEntry);
         }
@@ -85,7 +78,7 @@ public static class InitProgress
 
     public static void Complete()
     {
-        lock(_lock)
+        lock (_lock)
         {
             if (!string.IsNullOrEmpty(_currentStage) && _currentStage != "Starting-Stage" && _currentStage != "Idle-Stage" && _currentStage != "Completed-Stage" && !_completedStages.Contains(_currentStage))
                 _completedStages.Add(_currentStage);
@@ -97,7 +90,7 @@ public static class InitProgress
 
     public static void Fail(string error)
     {
-        lock(_lock)
+        lock (_lock)
         {
             _currentStage = "Failed-Stage";
             _isRunning = false;
@@ -111,7 +104,7 @@ public static class InitProgress
 // FETCHED: ~400 products from USDA Branded Foods
 // TRANSFORMATION: SKU generation, unit mapping, volume estimation
 // GENERATION SEED: 42
-public class DataInitializationService : IDataInitializationService
+public partial class DataInitializationService : IDataInitializationService
 {
     private readonly AppDbContext _context;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -119,6 +112,7 @@ public class DataInitializationService : IDataInitializationService
     private readonly IConfiguration _config;
     private readonly Random _rnd = new Random(42);
     private int _requestCount = 0; // USDA API telemetry counter
+    private static readonly string[] separator = new[] { "\r\n", "\r", "\n" };
 
     public DataInitializationService(AppDbContext context, IHttpClientFactory httpClientFactory, IDocumentService documentService, IConfiguration config)
     {
@@ -211,7 +205,7 @@ public class DataInitializationService : IDataInitializationService
 
             // Step 7: Fetch products already loaded by Phase 1
             var allProducts = await _context.Products.ToListAsync();
-            if (!allProducts.Any()) throw new Exception("No products found! Run load-initial-data first.");
+            if (allProducts.Count == 0) throw new Exception("No products found! Run load-initial-data first.");
             InitProgress.Log($"[Status]-Found-{allProducts.Count}-products-from-Phase-1");
 
             // Step 8: Assign products to suppliers (in-memory only)
@@ -277,25 +271,25 @@ public class DataInitializationService : IDataInitializationService
             throw new Exception($"Demo-Data-Generation-failed:-{ex.Message}", ex);
         }
     }
-    
+
     public async Task<object> ClearDatabaseAsync()
     {
         try
         {
             InitProgress.Start();
             InitProgress.SetStage("Clearing-Database");
-            
+
             // Order matters due to FKs
             var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "product", "category", "storage_cell", "warehouse", "counterparty" };
             var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
             await _context.Database.ExecuteSqlRawAsync(truncateSql);
-            
+
             // Clear non-admin users
             await _context.Database.ExecuteSqlRawAsync("DELETE FROM app_user WHERE username NOT IN ('admin')");
-            
+
             InitProgress.Log("[Status]-Database-cleared-successfully-(users-and-roles-preserved).");
             InitProgress.Complete();
-            
+
             return new { success = true, message = "Database cleared (Roles and Users kept)" };
         }
         catch (Exception ex)
@@ -311,7 +305,7 @@ public class DataInitializationService : IDataInitializationService
         var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "storage_cell", "warehouse", "counterparty" };
         var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
         await _context.Database.ExecuteSqlRawAsync(truncateSql);
-        
+
         // Clear non-admin users
         await _context.Database.ExecuteSqlRawAsync("DELETE FROM app_user WHERE username NOT IN ('admin')");
     }
@@ -341,7 +335,7 @@ public class DataInitializationService : IDataInitializationService
             {
                 var client = _httpClientFactory.CreateClient();
                 client.DefaultRequestHeaders.Add("User-Agent", "WarehouseSystemCourseProject/1.0 (student@lpnu.ua)");
-                
+
                 int apiFetchedCount = 0;
                 bool lenientMode = false;
 
@@ -351,9 +345,9 @@ public class DataInitializationService : IDataInitializationService
                 var sw = Stopwatch.StartNew();
                 var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-                var keywords = new[] { 
-                    "Bacon", "Pizza", "Juice", "Cheese", "Snacks", "Pasta", "Coffee", "Bread", 
-                    "Yogurt", "Soup", "Cereal", "Sauce", "Vegetables", "Seafood", "Sweets", "Milk", "Tea", "Butter" 
+                var keywords = new[] {
+                    "Bacon", "Pizza", "Juice", "Cheese", "Snacks", "Pasta", "Coffee", "Bread",
+                    "Yogurt", "Soup", "Cereal", "Sauce", "Vegetables", "Seafood", "Sweets", "Milk", "Tea", "Butter"
                 };
                 int currentMinLen = 8;
                 int globalTarget = 1000;
@@ -371,9 +365,9 @@ public class DataInitializationService : IDataInitializationService
                         var encodedKw = Uri.EscapeDataString(kw);
                         var url = $"https://api.nal.usda.gov/fdc/v1/foods/search?api_key={apiKey}&query={encodedKw}&dataType=Branded&pageSize=200&pageNumber={page}&fields=description,gtinUpc,brandedFoodCategory,packageWeight";
                         InitProgress.Log($"[API]-Keyword-Rotation:-{kw}-Page:-{page} ({products.Count}/{globalTarget})");
-                        
+
                         System.Threading.Interlocked.Increment(ref _requestCount);
-                        
+
                         HttpResponseMessage? response = null;
                         int retryCount = 0;
                         while (retryCount < 3)
@@ -399,11 +393,11 @@ public class DataInitializationService : IDataInitializationService
                         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
                         var searchResult = JsonSerializer.Deserialize<UsdaSearchResponse>(body, options);
                         var foods = searchResult?.Foods ?? new List<UsdaProduct>();
-                        
+
                         if (foods.Count == 0)
                         {
                             InitProgress.Log($"[DEBUG]-Page-Empty-Reason:-No-items-returned-for-keyword-{kw}-page-{page}.");
-                            break; 
+                            break;
                         }
 
                         foreach (var f in foods)
@@ -411,11 +405,11 @@ public class DataInitializationService : IDataInitializationService
                             if (products.Count >= globalTarget || kwCount >= perKeywordCap) break;
 
                             var name = f.Description ?? "";
-                            
+
                             // PREMIUM FILTERING RULES
-                            if (name.Contains(",") && name.Split(',').Any(part => part.Trim().Length <= 4 && part.Trim().All(char.IsLetterOrDigit))) continue;
+                            if (name.Contains(',') && name.Split(',').Any(part => part.Trim().Length <= 4 && part.Trim().All(char.IsLetterOrDigit))) continue;
                             if (!string.IsNullOrWhiteSpace(name.TrimStart()) && char.IsDigit(name.TrimStart()[0])) continue;
-                            if (Regex.IsMatch(name, @"^\d+[\s/]")) continue;
+                            if (MyRegex().IsMatch(name)) continue;
                             if (name.Split(',').Count(p => p.Trim().Length <= 6) > 3) continue;
                             if (name.Contains("\"\"") || name.StartsWith("\"")) continue;
                             if (!lenientMode && name.Length > 120) continue;
@@ -449,7 +443,7 @@ public class DataInitializationService : IDataInitializationService
                             });
                             apiFetchedCount++;
                             kwCount++;
-                            
+
                             if (products.Count % 100 == 0)
                             {
                                 InitProgress.Log($"[CAPACITY]-Progress:-{products.Count}/{globalTarget}-items-mapped.");
@@ -469,7 +463,7 @@ public class DataInitializationService : IDataInitializationService
                 {
                     InitProgress.Log($"[CAPACITY]-Keyword-rotation-incomplete-({products.Count}/{globalTarget}).-Initiating-emergency-fetch.");
                     lenientMode = true;
-                    
+
                     var emergencyKeywords = new[] { "Food", "General", "Milk", "Drink", "Bakery", "Grocery" };
                     foreach (var kw in emergencyKeywords)
                     {
@@ -490,7 +484,8 @@ public class DataInitializationService : IDataInitializationService
                                     if (sanitized != null && !seenNames.Contains(sanitized))
                                     {
                                         seenNames.Add(sanitized);
-                                        products.Add(new ExternalProduct {
+                                        products.Add(new ExternalProduct
+                                        {
                                             Name = sanitized,
                                             Category = SanitizeCategory(f.FoodCategory ?? f.BrandedFoodCategory, f.Description!),
                                             Code = f.GtinUpc ?? $"USDA-{f.FdcId}",
@@ -515,7 +510,7 @@ public class DataInitializationService : IDataInitializationService
                 {
                     InitProgress.Log($"[API]-Current-yield:-{products.Count}-items.-Target:-{globalTarget}.");
                 }
-                
+
                 if (apiError != null)
                 {
                     InitProgress.Log($"[CAPACITY-WARNING]-API-yielded-{products.Count}-items.-Falling-back-to-extended-validation.");
@@ -584,37 +579,37 @@ public class DataInitializationService : IDataInitializationService
 
         foreach (var p in products)
         {
-            if (string.IsNullOrWhiteSpace(p.Name) || string.IsNullOrWhiteSpace(p.Category)) 
+            if (string.IsNullOrWhiteSpace(p.Name) || string.IsNullOrWhiteSpace(p.Category))
             {
                 finalFilterRejectCount++;
                 continue;
             }
-            
+
             cleanProducts.Add(p);
         }
-        
+
         InitProgress.Log($"[DataLoader]-Final-cleanup-passed-{cleanProducts.Count}-products.-Rejected-additional-{finalFilterRejectCount}.");
 
         var result = cleanProducts.GroupBy(p => p.Name).Select(g => g.First()).Take(1000).ToList();
         return (result, finalSource, apiError);
     }
 
-    private List<ExternalProduct> LoadFallbackCsv()
+    private static List<ExternalProduct> LoadFallbackCsv()
     {
         var products = new List<ExternalProduct>();
-        
+
         try
         {
             var assembly = typeof(DataInitializationService).Assembly;
             var resourceNames = assembly.GetManifestResourceNames();
-            
+
             var resourceName = resourceNames.FirstOrDefault(n => n.EndsWith("fallback.csv"));
-                
+
             if (string.IsNullOrEmpty(resourceName))
             {
                 InitProgress.Log("[DataLoader]-FALLBACK-NOT-FOUND-IN-EMBEDDED-RESOURCES.");
                 InitProgress.Log("[DataLoader]-Available-resources:");
-                foreach(var rn in resourceNames) InitProgress.Log($"---{rn}");
+                foreach (var rn in resourceNames) InitProgress.Log($"---{rn}");
                 return products;
             }
 
@@ -623,23 +618,23 @@ public class DataInitializationService : IDataInitializationService
             using var stream = assembly.GetManifestResourceStream(resourceName);
             if (stream == null)
             {
-                  InitProgress.Log($"[DataLoader]-FAILED-to-open-stream-for-{resourceName}");
-                 return products;
+                InitProgress.Log($"[DataLoader]-FAILED-to-open-stream-for-{resourceName}");
+                return products;
             }
 
             InitProgress.Log($"[DataLoader]-Reading-stream.-Total-length:-{stream.Length}-bytes.");
 
             using var reader = new StreamReader(stream);
             string content = reader.ReadToEnd();
-            var lines = content.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-            
+            var lines = content.Split(separator, StringSplitOptions.None);
+
             InitProgress.Log($"[DataLoader]-CSV-read.-Total-lines-(including-empty/header):-{lines.Length}");
-            
+
             // Skip header
             foreach (var line in lines.Skip(1))
             {
                 if (string.IsNullOrWhiteSpace(line)) continue;
-                
+
                 // Proper CSV Parsing logic
                 var parts = new List<string>();
                 bool inQuotes = false;
@@ -673,7 +668,7 @@ public class DataInitializationService : IDataInitializationService
         {
             InitProgress.Log($"[Error]-Loading-embedded-fallback-CSV:-{ex.Message}");
         }
-        
+
         return products;
     }
 
@@ -691,7 +686,7 @@ public class DataInitializationService : IDataInitializationService
         foreach (var cName in catNames)
         {
             var cleanName = cName; // already sanitized in Fetch step
-            
+
             var cat = await _context.Categories.FirstOrDefaultAsync(c => c.Name == cleanName);
             if (cat == null)
             {
@@ -706,22 +701,23 @@ public class DataInitializationService : IDataInitializationService
         // Create mapping for unit/volume
         foreach (var exp in externalProducts)
         {
-            if (!catMap.TryGetValue(exp.Category, out int catId)) continue; 
+            if (!catMap.TryGetValue(exp.Category, out int catId)) continue;
 
             // Barcode Cleanup & Integrity
             var rawBarcode = exp.Code ?? "";
             var cleanBarcode = System.Text.RegularExpressions.Regex.Replace(rawBarcode, @"[^\d]", "");
-            
+
             // Fallback: Generate unique random EAN-13 starting with 999
             if (string.IsNullOrWhiteSpace(cleanBarcode))
             {
-                do {
+                do
+                {
                     cleanBarcode = "999" + _rnd.NextInt64(1000000000, 9999999999).ToString();
                 } while (usedBarcodes.Contains(cleanBarcode));
             }
 
             // Duplicate Prevention: skip if barcode already used in this batch
-            if (usedBarcodes.Contains(cleanBarcode)) 
+            if (usedBarcodes.Contains(cleanBarcode))
             {
                 InitProgress.Log($"[DataLoader]-Skipping-product-with-duplicate-barcode:-{cleanBarcode}-({exp.Name})");
                 continue;
@@ -733,7 +729,7 @@ public class DataInitializationService : IDataInitializationService
             if (await _context.Products.AnyAsync(p => p.Name == rawName)) continue;
 
             var skuPrefix = exp.Category.Length >= 3 ? exp.Category.Substring(0, 3).ToUpper() : "GEN";
-            
+
             // Sequential counter to avoid collisions even across matching prefixes
             if (!skuPrefixCounters.ContainsKey(skuPrefix)) skuPrefixCounters[skuPrefix] = 1;
             var sku = $"{skuPrefix}-{skuPrefixCounters[skuPrefix]:D5}";
@@ -781,7 +777,7 @@ public class DataInitializationService : IDataInitializationService
         if (existingSuppliers >= 30 && existingCustomers >= 20) return 0;
 
         var names = new[] { "Оболонь", "Рошен", "Світоч", "Чумак", "Сандора", "Галичина", "Яготинське", "Корона", "Рудь", "Ласунка", "Моршинська", "Миргородська", "Біла Лінія", "Ферма", "Добряна", "Глобино", "М'ясна Гільдія", "Вінницька птахофабрика", "Наша Ряба", "Верес", "Торчин", "Щедро", "Оліс", "Хуторок", "Жменька", "Козуб", "Roshen", "Карпатська Джерельна", "АВК", "Конті" };
-        
+
         // Add missing suppliers up to 30
         for (int i = existingSuppliers; i < 30; i++)
         {
@@ -857,15 +853,15 @@ public class DataInitializationService : IDataInitializationService
         public object? FoodNutrients { get; set; }
     }
 
-    private string? SanitizeDescription(string desc, bool lenient = false, int minLen = 10)
+    private static string? SanitizeDescription(string desc, bool lenient = false, int minLen = 10)
     {
         if (string.IsNullOrWhiteSpace(desc)) return null;
-        
+
         var original = desc.Trim('"', ' ');
         var s = original;
-        
+
         // Step 1: Skip filters (Happening in FetchExternalProductsAsync)
-        
+
         // Step 2: Clean trailing repeated phrase
         var parts = s.Split(',');
         if (parts.Length >= 2)
@@ -886,7 +882,7 @@ public class DataInitializationService : IDataInitializationService
         // Step 5: Final cleaning pipeline
         // Surgical Noise Removal - Strip leading quotes, hashes, numbers, dots, etc.
         s = Regex.Replace(s, @"^['""#!*+\s\d\.-]+", "").Trim();
-        
+
         // Ensure name starts with a letter
         if (s.Length > 0 && !char.IsLetter(s[0])) return null;
 
@@ -903,20 +899,25 @@ public class DataInitializationService : IDataInitializationService
             {"CHOP", "Chops"}, {"PTY", "Patty"}, {"SLCD", "Sliced"}, {"SMKD", "Smoked"},
             {"LBR", ""}, {"LBS", ""}, {"OZ", ""}, {"NT", ""}, {"Z", ""}, {"GF", ""}, {"HRI", ""}
         };
-        foreach(var kv in dict) {
+        foreach (var kv in dict)
+        {
             s = Regex.Replace(s, $@"\b{kv.Key}\b", kv.Value, RegexOptions.IgnoreCase);
         }
 
         // Handle recipe truncation & Title Case
         s = Regex.Replace(s, @"\s+", " ").Trim();
-        if (s.Contains(",") || s.Contains(";") || s.Contains(".")) {
+        if (s.Contains(',') || s.Contains(';') || s.Contains('.'))
+        {
             var separators = new[] { ',', ';', '.' };
             var p = s.Split(separators, StringSplitOptions.RemoveEmptyEntries).Select(x => x.Trim()).ToList();
-            if (p.Count > 1) {
-                if (p[1].Contains(p[0], StringComparison.OrdinalIgnoreCase) || p[0].Contains(p[1], StringComparison.OrdinalIgnoreCase)) {
+            if (p.Count > 1)
+            {
+                if (p[1].Contains(p[0], StringComparison.OrdinalIgnoreCase) || p[0].Contains(p[1], StringComparison.OrdinalIgnoreCase))
+                {
                     s = p[0];
                 }
-                else if (!lenient && s.Length > 60) {
+                else if (!lenient && s.Length > 60)
+                {
                     s = p[0];
                 }
             }
@@ -925,63 +926,66 @@ public class DataInitializationService : IDataInitializationService
         s = CultureInfo.CurrentCulture.TextInfo.ToTitleCase(s.ToLower());
 
         // Revert safety
-        if (s.Length < 5 && !s.Equals("Milk", StringComparison.OrdinalIgnoreCase) && original.Length >= 5) {
-            s = original.Length > 120 ? original.Substring(0, 117) + "..." : original;
+        if (s.Length < 5 && !s.Equals("Milk", StringComparison.OrdinalIgnoreCase) && original.Length >= 5)
+        {
+            s = original.Length > 120 ? string.Concat(original.AsSpan(0, 117), "...") : original;
         }
 
         s = s.Trim('!', '#', '*', '+', '(', ')', '"', ' ', ',', '.', '-');
         if (s.Length < minLen) return null;
 
-        if (s.Length > 150) s = s.Substring(0, 147) + "...";
+        if (s.Length > 150) s = string.Concat(s.AsSpan(0, 147), "...");
 
         return s;
     }
 
-    private string SanitizeCategory(string? category, string description)
+    private static string SanitizeCategory(string? category, string description)
     {
         var s = category ?? string.Empty;
-        if (!string.IsNullOrWhiteSpace(s)) {
+        if (!string.IsNullOrWhiteSpace(s))
+        {
             s = s.Split('/', '-')[0].Trim();
         }
-        
-        if (string.IsNullOrWhiteSpace(s)) {
+
+        if (string.IsNullOrWhiteSpace(s))
+        {
             var d = description.ToLower();
             if (d.Contains("soda") || d.Contains("drink")) s = "Beverages";
             else if (d.Contains("meat") || d.Contains("beef") || d.Contains("pork")) s = "Meat";
             else if (d.Contains("chip") || d.Contains("snack")) s = "Snacks";
             else s = "Imported-USDA-Products";
         }
-        
-        return s.Length > 150 ? s.Substring(0, 147) + "..." : s;
+
+        return s.Length > 150 ? string.Concat(s.AsSpan(0, 147), "...") : s;
     }
 
-    private ProductUnit MapUnit(string packageWeight, string category)
+    private static ProductUnit MapUnit(string packageWeight, string category)
     {
         if (string.IsNullOrEmpty(packageWeight))
             return ProductUnit.Pcs;
-        
+
         var w = packageWeight.ToLower();
         var c = (category ?? "").ToLower();
-        
-        if (w.Contains("ml") || w.Contains(" l") || 
-            w.EndsWith("l") || c.Contains("beverage") || 
-            c.Contains("drink") || c.Contains("juice") || 
+
+        if (w.Contains("ml") || w.Contains(" l") ||
+            w.EndsWith("l") || c.Contains("beverage") ||
+            c.Contains("drink") || c.Contains("juice") ||
             c.Contains("water") || c.Contains("milk") ||
             c.Contains("oil") || c.Contains("sauce"))
             return ProductUnit.L;
-        
-        if (w.Contains("kg") || w.Contains(" g") || 
-            w.EndsWith("g") || c.Contains("meat") || 
+
+        if (w.Contains("kg") || w.Contains(" g") ||
+            w.EndsWith("g") || c.Contains("meat") ||
             c.Contains("cheese") || c.Contains("coffee") ||
             c.Contains("sugar") || c.Contains("flour"))
             return ProductUnit.Kg;
-        
-        if (w.Contains("pack") || w.Contains("box") || 
+
+        if (w.Contains("pack") || w.Contains("box") ||
             w.Contains("set") || w.Contains("ct") ||
             c.Contains("snack") || c.Contains("chip") ||
             c.Contains("cookie") || c.Contains("cracker"))
             return ProductUnit.Pack;
-        
+
         return ProductUnit.Pcs;
     }
 
@@ -999,7 +1003,7 @@ public class DataInitializationService : IDataInitializationService
         foreach (var l in locs)
         {
             var w = new Warehouse { Name = l, Address = l, City = l.Split(' ')[0], IsDeleted = false };
-            
+
             // Link storekeepers to first 3 warehouses
             if (skIdx < storekeepers.Count)
             {
@@ -1134,11 +1138,11 @@ public class DataInitializationService : IDataInitializationService
         {
             var supplier = suppliers[_rnd.Next(suppliers.Count)];
             var productsForSupplier = supplierProducts[supplier.Id];
-            if (!productsForSupplier.Any()) continue;
+            if (productsForSupplier.Count == 0) continue;
 
             var wDst = warehouses[_rnd.Next(warehouses.Count)];
             var warehouseCells = allCells.Where(c => c.WarehouseId == wDst.Id).ToList();
-            if (!warehouseCells.Any()) continue;
+            if (warehouseCells.Count == 0) continue;
 
             var date = DateTime.UtcNow.AddDays(-_rnd.Next(1, 90));
             var validDetails = new List<InboundDetailRequest>();
@@ -1181,7 +1185,7 @@ public class DataInitializationService : IDataInitializationService
                 ));
             }
 
-            if (!validDetails.Any()) continue;
+            if (validDetails.Count == 0) continue;
 
             var docReq = new CreateDocumentRequest(
                 Type: "inbound",
@@ -1228,7 +1232,7 @@ public class DataInitializationService : IDataInitializationService
                 .Include(s => s.Batch)
                 .Where(s => s.Quantity > 5)
                 .ToListAsync();
-            if (!stocks.Any()) break;
+            if (stocks.Count == 0) break;
 
             var customer = customers[_rnd.Next(customers.Count)];
 
@@ -1260,7 +1264,7 @@ public class DataInitializationService : IDataInitializationService
                 ));
             }
 
-            if (skipDoc || !details.Any()) continue;
+            if (skipDoc || details.Count == 0) continue;
 
             var docReq = new CreateDocumentRequest(
                 "outbound", warehouseId, null, customer.Id,
@@ -1302,7 +1306,7 @@ public class DataInitializationService : IDataInitializationService
                 .Include(s => s.Batch).ThenInclude(b => b.Product)
                 .Where(s => s.Quantity > 5)
                 .ToListAsync();
-            if (!stocks.Any()) break;
+            if (stocks.Count == 0) break;
 
             // Pick a random stock entry to determine source warehouse
             var selectedStocks = stocks.OrderBy(_ => _rnd.Next()).Take(_rnd.Next(2, 5)).ToList();
@@ -1314,7 +1318,7 @@ public class DataInitializationService : IDataInitializationService
             if (dstWarehouse == null) continue;
 
             var dstCells = allCells.Where(c => c.WarehouseId == dstWarehouse.Id).ToList();
-            if (!dstCells.Any()) continue;
+            if (dstCells.Count == 0) continue;
 
             var date = DateTime.UtcNow.AddDays(-_rnd.Next(1, 45));
             var details = new List<CreateDetailRequest>();
@@ -1359,7 +1363,7 @@ public class DataInitializationService : IDataInitializationService
                 details.Add(new CreateDetailRequest(s.BatchId, s.CellId, cDst.Id, qty, s.Batch.PurchasePrice));
             }
 
-            if (skipDoc || !details.Any()) continue;
+            if (skipDoc || details.Count == 0) continue;
 
             var docReq = new CreateDocumentRequest(
                 "transfer", srcWarehouseId, dstWarehouse.Id, null,
@@ -1429,7 +1433,7 @@ public class DataInitializationService : IDataInitializationService
                     .ToListAsync();
             }
 
-            if (!stockCandidates.Any()) continue;
+            if (stockCandidates.Count == 0) continue;
 
             // Group by warehouse, pick one
             var byWarehouse = stockCandidates.GroupBy(s => s.Cell.WarehouseId).First();
@@ -1453,7 +1457,7 @@ public class DataInitializationService : IDataInitializationService
                 details.Add(new CreateDetailRequest(s.BatchId, s.CellId, null, qty, s.Batch.PurchasePrice));
             }
 
-            if (skipDoc || !details.Any()) continue;
+            if (skipDoc || details.Count == 0) continue;
 
             var docReq = new CreateDocumentRequest(
                 "write_off", warehouseId, null, null,
@@ -1492,11 +1496,11 @@ public class DataInitializationService : IDataInitializationService
         {
             var supplier = suppliers[_rnd.Next(suppliers.Count)];
             var productsForSupplier = supplierProducts[supplier.Id];
-            if (!productsForSupplier.Any()) continue;
+            if (productsForSupplier.Count == 0) continue;
 
             var wDst = warehouses[_rnd.Next(warehouses.Count)];
             var warehouseCells = allCells.Where(c => c.WarehouseId == wDst.Id).ToList();
-            if (!warehouseCells.Any()) continue;
+            if (warehouseCells.Count == 0) continue;
 
             var product = productsForSupplier[_rnd.Next(productsForSupplier.Count)];
             var cell = warehouseCells[_rnd.Next(warehouseCells.Count)];
@@ -1626,7 +1630,7 @@ public class DataInitializationService : IDataInitializationService
     {
         var conn = _context.Database.GetDbConnection();
         if (conn.State != System.Data.ConnectionState.Open) await conn.OpenAsync();
-        
+
         using var cmd = conn.CreateCommand();
 
         string q1 = @"SELECT COALESCE((SELECT json_agg(row_to_json(t)) FROM (
@@ -1690,4 +1694,7 @@ public class DataInitializationService : IDataInitializationService
             orphanedStock = await RunQuery(q4)
         };
     }
+
+    [GeneratedRegex(@"^\d+[\s/]")]
+    private static partial Regex MyRegex();
 }

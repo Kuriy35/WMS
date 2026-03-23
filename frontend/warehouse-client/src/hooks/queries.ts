@@ -15,12 +15,6 @@ export const useLogin = () => {
   });
 };
 
-export const useRegister = () => {
-  return useMutation({
-    mutationFn: (data: any) => api.post('/auth/register', data),
-  });
-};
-
 export const useMe = () =>
   useQuery({
     queryKey: ['me'],
@@ -422,9 +416,6 @@ export const useDocumentHistory = (warehouseId?: number, dateFrom?: string, date
     queryFn: () => api.get('/reports/document-history', { params: { warehouseId, dateFrom, dateTo, page, pageSize } }).then(r => r.data),
     placeholderData: keepPreviousData
   });
-
-export const useInventoryDiscrepancy = (inventoryId: number) =>
-  useQuery({ queryKey: ['reports', 'inventory-discrepancy', inventoryId], queryFn: () => api.get('/reports/inventory-discrepancy', { params: { inventoryId } }).then(r => r.data), enabled: !!inventoryId });
 
 export const useExpiredBatchesReport = (warehouseId?: number, search?: string, categoryId?: number, page = 1, pageSize = 20) =>
   useQuery<PagedResult<any>>({ 

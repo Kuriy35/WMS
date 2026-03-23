@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using WarehouseSystem.Application.DTOs.Batches;
-using WarehouseSystem.Application.DTOs.Common;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Infrastructure.Data;
@@ -25,7 +24,8 @@ public class BatchService(AppDbContext db) : IBatchService
                 stockQuery = stockQuery.Where(st => st.Batch.Product.Name.ToLower().Contains(searchLower) || st.Batch.Product.Sku.ToLower().Contains(searchLower));
             }
 
-            var projected = stockQuery.Select(s => new {
+            var projected = stockQuery.Select(s => new
+            {
                 s.BatchId,
                 s.Batch.ProductId,
                 ProductName = s.Batch.Product.Name,
@@ -55,8 +55,8 @@ public class BatchService(AppDbContext db) : IBatchService
         else
         {
             var q = db.Batches.AsQueryable();
-            
-            if (productId.HasValue) 
+
+            if (productId.HasValue)
                 q = q.Where(b => b.ProductId == productId);
 
             if (!string.IsNullOrEmpty(search))
@@ -72,8 +72,8 @@ public class BatchService(AppDbContext db) : IBatchService
             var items = await q.OrderByDescending(b => b.CreatedAt)
                 .Skip((page - 1) * pageSize).Take(pageSize)
                 .Select(b => new BatchDto(
-                    b.Id, b.ProductId, b.Product.Name, b.PurchasePrice, 
-                    b.ManufactureDate, b.ExpiryDate, b.CreatedAt, 
+                    b.Id, b.ProductId, b.Product.Name, b.PurchasePrice,
+                    b.ManufactureDate, b.ExpiryDate, b.CreatedAt,
                     b.Stocks.Sum(s => s.Quantity),
                     null, null, b.Product.Unit.ToString()))
                 .ToListAsync();

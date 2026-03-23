@@ -2,8 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
 using System.Data;
-using WarehouseSystem.Application.DTOs.Common;
-using WarehouseSystem.Application.DTOs.Inventory;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Enums;
 using WarehouseSystem.Infrastructure.Data;
@@ -18,12 +17,12 @@ public class InventoryService(AppDbContext db) : IInventoryService
         if (filter.WarehouseId.HasValue) q = q.Where(i => i.WarehouseId == filter.WarehouseId);
         if (!string.IsNullOrEmpty(filter.Status))
         {
-            var statusStr = filter.Status.ToLower() == "in_progress" ? "InProgress" : filter.Status;
+            var statusStr = filter.Status.Equals("in_progress", StringComparison.CurrentCultureIgnoreCase) ? "InProgress" : filter.Status;
             if (Enum.TryParse<InventoryStatus>(statusStr, true, out var st))
                 q = q.Where(i => i.Status == st);
         }
-        if (filter.DateFrom.HasValue)    q = q.Where(i => i.DateStarted >= filter.DateFrom);
-        if (filter.DateTo.HasValue)      q = q.Where(i => i.DateStarted <= filter.DateTo);
+        if (filter.DateFrom.HasValue) q = q.Where(i => i.DateStarted >= filter.DateFrom);
+        if (filter.DateTo.HasValue) q = q.Where(i => i.DateStarted <= filter.DateTo);
 
         if (!string.IsNullOrEmpty(filter.Search))
         {
@@ -33,7 +32,7 @@ public class InventoryService(AppDbContext db) : IInventoryService
 
         var total = await q.CountAsync();
 
-        var page     = filter.Page     < 1 ? 1  : filter.Page;
+        var page = filter.Page < 1 ? 1 : filter.Page;
         var pageSize = filter.PageSize < 1 ? 20 : filter.PageSize;
 
         var dbItems = await q.OrderByDescending(i => i.DateStarted)
@@ -63,23 +62,23 @@ public class InventoryService(AppDbContext db) : IInventoryService
 
     public async Task<int> StartAsync(StartInventoryRequest request, int userId)
     {
-        var cellIds     = request.CellIds?.Length > 0     ? request.CellIds     : null;
+        var cellIds = request.CellIds?.Length > 0 ? request.CellIds : null;
         var categoryIds = request.CategoryIds?.Length > 0 ? request.CategoryIds : null;
-        var productIds  = request.ProductIds?.Length > 0  ? request.ProductIds  : null;
+        var productIds = request.ProductIds?.Length > 0 ? request.ProductIds : null;
 
         using var conn = db.Database.GetDbConnection();
         if (conn.State != ConnectionState.Open) await conn.OpenAsync();
-        
+
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT sp_start_inventory(@p0::int, @p1::int, @p2::varchar, @p3::int[], @p4::int[], @p5::int[])";
-        
+
         var p0 = cmd.CreateParameter(); p0.ParameterName = "p0"; p0.Value = request.WarehouseId; cmd.Parameters.Add(p0);
         var p1 = cmd.CreateParameter(); p1.ParameterName = "p1"; p1.Value = userId; cmd.Parameters.Add(p1);
         var p2 = cmd.CreateParameter(); p2.ParameterName = "p2"; p2.Value = (object?)request.Notes ?? DBNull.Value; cmd.Parameters.Add(p2);
-        
+
         var p3 = new NpgsqlParameter("p3", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = (object?)cellIds ?? DBNull.Value };
         cmd.Parameters.Add(p3);
-        
+
         var p4 = new NpgsqlParameter("p4", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = (object?)categoryIds ?? DBNull.Value };
         cmd.Parameters.Add(p4);
 

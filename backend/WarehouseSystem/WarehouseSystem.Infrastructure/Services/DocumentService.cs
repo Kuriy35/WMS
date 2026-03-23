@@ -3,14 +3,13 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
 using System.Data;
-using WarehouseSystem.Application.DTOs.Common;
-using WarehouseSystem.Application.DTOs.Documents;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Domain.Enums;
 using WarehouseSystem.Infrastructure.Data;
 using DocumentDetailEntity = WarehouseSystem.Domain.Entities.DocumentDetail;
-using DocumentDetailDto = WarehouseSystem.Application.DTOs.Documents.DocumentDetailDto;
+using DocumentDetailDto = WarehouseSystem.Application.DTOs.DocumentDetailDto;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
@@ -41,29 +40,35 @@ public class DocumentService(AppDbContext db) : IDocumentService
         if (!string.IsNullOrEmpty(filter.Search))
         {
             var s = filter.Search.ToLower();
-            q = q.Where(d => (d.WarehouseSrc != null && d.WarehouseSrc.Name.ToLower().Contains(s)) || 
-                             (d.WarehouseDst != null && d.WarehouseDst.Name.ToLower().Contains(s)) || 
-                             (d.Counterparty != null && d.Counterparty.Name.ToLower().Contains(s)) || 
+            q = q.Where(d => (d.WarehouseSrc != null && d.WarehouseSrc.Name.ToLower().Contains(s)) ||
+                             (d.WarehouseDst != null && d.WarehouseDst.Name.ToLower().Contains(s)) ||
+                             (d.Counterparty != null && d.Counterparty.Name.ToLower().Contains(s)) ||
                              d.User.FullName.ToLower().Contains(s) ||
                              d.Id.ToString().Contains(s));
         }
 
         var total = await q.CountAsync();
 
-        var page     = filter.Page     < 1 ? 1 : filter.Page;
+        var page = filter.Page < 1 ? 1 : filter.Page;
         var pageSize = filter.PageSize < 1 ? 20 : filter.PageSize;
 
         var items = await q
             .OrderByDescending(d => d.DateCreated)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(d => new { d.Id, d.Type, d.Status, d.DateCreated, d.ClosedAt,
+            .Select(d => new
+            {
+                d.Id,
+                d.Type,
+                d.Status,
+                d.DateCreated,
+                d.ClosedAt,
                 Src = d.WarehouseSrc != null ? d.WarehouseSrc.Name : null,
                 Dst = d.WarehouseDst != null ? d.WarehouseDst.Name : null,
-                Cp  = d.Counterparty != null ? d.Counterparty.Name : null,
+                Cp = d.Counterparty != null ? d.Counterparty.Name : null,
                 User = d.User.FullName,
-                HasShortage = d.Status == DocumentStatus.Draft && d.Details.Any(dd => 
-                    dd.CellSrcId != null && 
+                HasShortage = d.Status == DocumentStatus.Draft && d.Details.Any(dd =>
+                    dd.CellSrcId != null &&
                     db.Stocks.Where(s => s.BatchId == dd.BatchId && s.CellId == dd.CellSrcId).Sum(s => s.Quantity) < dd.Quantity)
             })
             .ToListAsync();
@@ -104,7 +109,7 @@ public class DocumentService(AppDbContext db) : IDocumentService
                     .Select(s => s.Quantity)
                     .FirstOrDefaultAsync();
             }
-            
+
             detailsDtoList.Add(new DocumentDetailDto(
                 dd.Id, dd.BatchId, dd.Batch.Product.Name, dd.Batch.Product.Sku, dd.Batch.Product.Unit.ToString(),
                 dd.CellSrcId, dd.CellSrc?.Name, dd.CellDstId, dd.CellDst?.Name,
@@ -112,7 +117,7 @@ public class DocumentService(AppDbContext db) : IDocumentService
         }
 
         var totalAmount = d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit);
-        
+
         return new DocumentDetailResponse(
             d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(),
             d.DateCreated, d.ClosedAt,
@@ -147,14 +152,14 @@ public class DocumentService(AppDbContext db) : IDocumentService
                 // Insert the document header
                 var doc = new Document
                 {
-                    Type            = DocumentType.Inbound,
-                    Status          = DocumentStatus.Draft,
-                    DateCreated     = DateTime.UtcNow,
-                    WarehouseSrcId  = null,   // inbound: no source warehouse
-                    WarehouseDstId  = request.WarehouseDstId,
-                    CounterpartyId  = request.CounterpartyId,
-                    UserId          = userId,
-                    Notes           = request.Notes
+                    Type = DocumentType.Inbound,
+                    Status = DocumentStatus.Draft,
+                    DateCreated = DateTime.UtcNow,
+                    WarehouseSrcId = null,   // inbound: no source warehouse
+                    WarehouseDstId = request.WarehouseDstId,
+                    CounterpartyId = request.CounterpartyId,
+                    UserId = userId,
+                    Notes = request.Notes
                 };
                 db.Documents.Add(doc);
                 await db.SaveChangesAsync();
@@ -164,22 +169,22 @@ public class DocumentService(AppDbContext db) : IDocumentService
                     // Create a new batch for each line
                     var batch = new Batch
                     {
-                        ProductId      = line.ProductId,
-                        PurchasePrice  = line.PurchasePrice,
+                        ProductId = line.ProductId,
+                        PurchasePrice = line.PurchasePrice,
                         ManufactureDate = line.ManufactureDate,
-                        ExpiryDate     = line.ExpiryDate,
-                        CreatedAt      = DateTime.UtcNow
+                        ExpiryDate = line.ExpiryDate,
+                        CreatedAt = DateTime.UtcNow
                     };
                     db.Batches.Add(batch);
                     await db.SaveChangesAsync(); // get batch.Id
 
                     var detail = new DocumentDetailEntity
                     {
-                        DocumentId   = doc.Id,
-                        BatchId      = batch.Id,
-                        CellSrcId    = null,
-                        CellDstId    = line.CellDstId,
-                        Quantity     = line.Quantity,
+                        DocumentId = doc.Id,
+                        BatchId = batch.Id,
+                        CellSrcId = null,
+                        CellDstId = line.CellDstId,
+                        Quantity = line.Quantity,
                         PricePerUnit = line.PurchasePrice
                     };
                     db.DocumentDetails.Add(detail);
@@ -202,10 +207,10 @@ public class DocumentService(AppDbContext db) : IDocumentService
 
         var detailsJson = JsonSerializer.Serialize(request.Details.Select(x => new
         {
-            batchId      = x.BatchId,
-            cellSrcId    = x.CellSrcId,
-            cellDstId    = x.CellDstId,
-            quantity     = x.Quantity,
+            batchId = x.BatchId,
+            cellSrcId = x.CellSrcId,
+            cellDstId = x.CellDstId,
+            quantity = x.Quantity,
             pricePerUnit = x.PricePerUnit
         }));
 
@@ -213,17 +218,17 @@ public class DocumentService(AppDbContext db) : IDocumentService
 
         var conn = db.Database.GetDbConnection();
         if (conn.State != ConnectionState.Open) await conn.OpenAsync();
-        
+
         using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT sp_create_document(@p0::document_type, @p1, @p2, @p3, @p4, @p5, @p6)";
-        
+
         var p0 = cmd.CreateParameter(); p0.ParameterName = "p0"; p0.Value = type; cmd.Parameters.Add(p0);
         var p1 = cmd.CreateParameter(); p1.ParameterName = "p1"; p1.Value = (object?)request.WarehouseSrcId ?? DBNull.Value; cmd.Parameters.Add(p1);
         var p2 = cmd.CreateParameter(); p2.ParameterName = "p2"; p2.Value = (object?)request.WarehouseDstId ?? DBNull.Value; cmd.Parameters.Add(p2);
         var p3 = cmd.CreateParameter(); p3.ParameterName = "p3"; p3.Value = (object?)request.CounterpartyId ?? DBNull.Value; cmd.Parameters.Add(p3);
         var p4 = cmd.CreateParameter(); p4.ParameterName = "p4"; p4.Value = userId; cmd.Parameters.Add(p4);
         var p5 = cmd.CreateParameter(); p5.ParameterName = "p5"; p5.Value = (object?)request.Notes ?? DBNull.Value; cmd.Parameters.Add(p5);
-        
+
         var p6 = new NpgsqlParameter("p6", NpgsqlDbType.Jsonb) { Value = detailsJson };
         cmd.Parameters.Add(p6);
 
@@ -234,10 +239,10 @@ public class DocumentService(AppDbContext db) : IDocumentService
     public async Task UpdateAsync(int id, UpdateDocumentRequest request, int currentUserId)
     {
         var doc = await GetDraftOrThrowAsync(id);
-        doc.WarehouseSrcId  = request.WarehouseSrcId;
-        doc.WarehouseDstId  = request.WarehouseDstId;
-        doc.CounterpartyId  = request.CounterpartyId;
-        doc.Notes           = request.Notes;
+        doc.WarehouseSrcId = request.WarehouseSrcId;
+        doc.WarehouseDstId = request.WarehouseDstId;
+        doc.CounterpartyId = request.CounterpartyId;
+        doc.Notes = request.Notes;
         await db.SaveChangesAsync();
     }
 
@@ -252,7 +257,7 @@ public class DocumentService(AppDbContext db) : IDocumentService
         if (doc.Status != DocumentStatus.Draft)
             throw new InvalidOperationException("Only draft documents can be completed.");
 
-        if (!doc.Details.Any())
+        if (doc.Details.Count == 0)
             throw new InvalidOperationException("Cannot complete a document with no line items.");
 
         // Type-specific pre-completion validation
@@ -267,7 +272,7 @@ public class DocumentService(AppDbContext db) : IDocumentService
                 var available = await db.Stocks
                     .Where(s => s.BatchId == det.BatchId && s.CellId == det.CellSrcId)
                     .SumAsync(s => s.Quantity);
-                
+
                 if (available < det.Quantity)
                 {
                     throw new InvalidOperationException($"Недостатньо товару '{det.BatchId}' у комірці '{det.CellSrcId}' (Потрібно: {det.Quantity}, Доступно: {available}). Операцію відхилено.");
@@ -307,11 +312,11 @@ public class DocumentService(AppDbContext db) : IDocumentService
         await GetDraftOrThrowAsync(docId);
         var detail = new DocumentDetailEntity
         {
-            DocumentId   = docId,
-            BatchId      = request.BatchId,
-            CellSrcId    = request.CellSrcId,
-            CellDstId    = request.CellDstId,
-            Quantity     = request.Quantity,
+            DocumentId = docId,
+            BatchId = request.BatchId,
+            CellSrcId = request.CellSrcId,
+            CellDstId = request.CellDstId,
+            Quantity = request.Quantity,
             PricePerUnit = request.PricePerUnit
         };
         db.DocumentDetails.Add(detail);
@@ -324,9 +329,9 @@ public class DocumentService(AppDbContext db) : IDocumentService
         await GetDraftOrThrowAsync(docId);
         var detail = await db.DocumentDetails.FirstOrDefaultAsync(dd => dd.Id == detailId && dd.DocumentId == docId)
             ?? throw new KeyNotFoundException($"Detail {detailId} not found.");
-        detail.CellSrcId    = request.CellSrcId;
-        detail.CellDstId    = request.CellDstId;
-        detail.Quantity     = request.Quantity;
+        detail.CellSrcId = request.CellSrcId;
+        detail.CellDstId = request.CellDstId;
+        detail.Quantity = request.Quantity;
         detail.PricePerUnit = request.PricePerUnit;
         await db.SaveChangesAsync();
     }
@@ -365,7 +370,7 @@ public class DocumentService(AppDbContext db) : IDocumentService
                     throw new InvalidOperationException("Transfer document requires both source and destination warehouses.");
                 if (doc.Details.Any(d => !d.CellSrcId.HasValue || !d.CellDstId.HasValue))
                     throw new InvalidOperationException("One or more lines in the Transfer document are missing source or destination cells.");
-                
+
                 if (doc.WarehouseSrcId == doc.WarehouseDstId)
                 {
                     if (doc.Details.Any(d => d.CellSrcId == d.CellDstId))
@@ -380,7 +385,7 @@ public class DocumentService(AppDbContext db) : IDocumentService
                     throw new InvalidOperationException("Write-off document cannot have a destination warehouse.");
                 if (doc.CounterpartyId.HasValue)
                     throw new InvalidOperationException("Write-off document cannot have a counterparty.");
-                
+
                 if (string.IsNullOrWhiteSpace(doc.Notes))
                     throw new InvalidOperationException("Write-off document requires a reason in the Notes field.");
 

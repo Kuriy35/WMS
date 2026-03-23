@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NpgsqlTypes;
-using WarehouseSystem.Application.DTOs.Common;
-using WarehouseSystem.Application.DTOs.Stock;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Infrastructure.Data;
 
@@ -48,7 +47,7 @@ public class StockService(AppDbContext db) : IStockService
         var searchParam = new Npgsql.NpgsqlParameter("s", NpgsqlDbType.Text) { Value = string.IsNullOrEmpty(search) ? DBNull.Value : $"%{search}%" };
 
         var query = db.Database.SqlQueryRaw<ProductStockDto>(sql, whParam, pParam, searchParam);
-        
+
         var totalCount = await query.CountAsync();
         var items = await query.OrderBy(x => x.ProductName).ThenBy(x => x.WarehouseName)
             .Skip((page - 1) * pageSize).Take(pageSize)
@@ -80,7 +79,7 @@ public class StockService(AppDbContext db) : IStockService
         {
             Value = (object?)warehouseId ?? DBNull.Value
         };
-        
+
         var query = db.Database.SqlQueryRaw<ProductStockDto>(sql, wh);
         var totalCount = await query.CountAsync();
         var items = await query.OrderBy(x => x.ProductName).ThenBy(x => x.WarehouseName)
@@ -101,7 +100,7 @@ public class StockService(AppDbContext db) : IStockService
     {
         var cells = await GetCellLoadsAsync(warehouseId);
         var sql = "SELECT cell_id, product_id, product_name, batch_id, quantity, total_volume AS volume FROM v_cell_content WHERE cell_id IN (SELECT id FROM storage_cell WHERE warehouse_id = @wh)";
-        
+
         if (!string.IsNullOrEmpty(search))
         {
             sql += " AND (product_name ILIKE @s OR product_id::text ILIKE @s)";

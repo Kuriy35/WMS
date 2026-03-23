@@ -19,11 +19,11 @@ public class CsrfValidationMiddleware(RequestDelegate next)
 
     public async Task InvokeAsync(HttpContext ctx)
     {
-        var path   = ctx.Request.Path.Value?.ToLowerInvariant() ?? "";
+        var path = ctx.Request.Path.Value?.ToLowerInvariant() ?? "";
         var method = ctx.Request.Method;
 
         var isExcluded = ExcludedPaths.Any(ep => path.StartsWith(ep));
-        var isSafe     = SafeMethods.Contains(method);
+        var isSafe = SafeMethods.Contains(method);
 
         if (!isSafe && !isExcluded)
         {
@@ -32,7 +32,7 @@ public class CsrfValidationMiddleware(RequestDelegate next)
 
             if (string.IsNullOrEmpty(cookieToken) || cookieToken != headerToken)
             {
-                ctx.Response.StatusCode  = 403;
+                ctx.Response.StatusCode = 403;
                 ctx.Response.ContentType = "application/json";
                 await ctx.Response.WriteAsync(
                     "{\"error\":\"CSRF token validation failed.\",\"field\":null,\"code\":\"CSRF_INVALID\"}");

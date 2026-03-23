@@ -1,7 +1,6 @@
 using System.Text;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
-using WarehouseSystem.Application.DTOs.Logs;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Infrastructure.Data;
 
@@ -48,14 +47,15 @@ public class LogService(AppDbContext db) : ILogService
         }
 
         var total = await q.CountAsync();
-        var page     = filter.Page     < 1 ? 1 : filter.Page;
+        var page = filter.Page < 1 ? 1 : filter.Page;
         var pageSize = filter.PageSize < 1 ? 50 : filter.PageSize;
 
         var rawItems = await q
             .OrderByDescending(l => l.ActionTime)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(l => new {
+            .Select(l => new
+            {
                 l.Id,
                 l.UserId,
                 UserFullName = l.User != null ? l.User.FullName : null,

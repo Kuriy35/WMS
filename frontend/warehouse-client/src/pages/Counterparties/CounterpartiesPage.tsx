@@ -3,9 +3,7 @@ import { useCounterparties, useCreateCounterparty, useDeleteCounterparty, useUpd
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
-  Trash2, Plus, Search, Filter, X, 
-  Users, User, Phone, Mail, MapPin, 
-  Building2, Briefcase, Pencil, Check, Info
+  Trash2, Search, X, Pencil, Check
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';

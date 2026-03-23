@@ -1,8 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Npgsql;
 using WarehouseSystem.Domain.Entities;
-using WarehouseSystem.Domain.Enums;
 
 namespace WarehouseSystem.Infrastructure.Data;
 

@@ -2,7 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using WarehouseSystem.Application.DTOs.Auth;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Infrastructure.Data;
@@ -26,15 +26,15 @@ public class AuthService(
 
 
         var accessToken = jwt.Generate(user.Id, user.Role.Name, out var exp);
-        var refreshRaw   = GenerateRefreshToken();
-        var refreshHash  = HashToken(refreshRaw);
-        var refreshDays  = int.Parse(config["Jwt:RefreshTokenDays"] ?? "7");
+        var refreshRaw = GenerateRefreshToken();
+        var refreshHash = HashToken(refreshRaw);
+        var refreshDays = int.Parse(config["Jwt:RefreshTokenDays"] ?? "7");
 
         db.RefreshTokens.Add(new RefreshToken
         {
-            UserId     = user.Id,
-            TokenHash  = refreshHash,
-            ExpiresAt  = DateTime.UtcNow.AddDays(refreshDays),
+            UserId = user.Id,
+            TokenHash = refreshHash,
+            ExpiresAt = DateTime.UtcNow.AddDays(refreshDays),
             DeviceInfo = deviceInfo
         });
         await db.SaveChangesAsync();
@@ -58,15 +58,15 @@ public class AuthService(
 
         // Rotate: revoke old, issue new
         stored.IsRevoked = true;
-        var newRaw    = GenerateRefreshToken();
-        var newHash   = HashToken(newRaw);
+        var newRaw = GenerateRefreshToken();
+        var newHash = HashToken(newRaw);
         var refreshDays = int.Parse(config["Jwt:RefreshTokenDays"] ?? "7");
 
         db.RefreshTokens.Add(new RefreshToken
         {
-            UserId     = stored.UserId,
-            TokenHash  = newHash,
-            ExpiresAt  = DateTime.UtcNow.AddDays(refreshDays),
+            UserId = stored.UserId,
+            TokenHash = newHash,
+            ExpiresAt = DateTime.UtcNow.AddDays(refreshDays),
             DeviceInfo = stored.DeviceInfo
         });
 

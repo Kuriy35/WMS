@@ -1,12 +1,4 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { 
-  Filter, Search, ChevronDown, ChevronUp, 
-  Warehouse as WarehouseIcon, Package, AlertTriangle, 
-  Info, BarChart3, Clock, AlertCircle, Zap, ShieldCheck,
-  Activity, ArrowRight, Layers, LayoutGrid,
-  MapPin, Box, ChevronRight, Signal, ShieldAlert,
-  Hash, FileText, X
-} from 'lucide-react';
 import { useStock, useWarehouses, useBatches } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
 import TableFooter from '../../components/TableFooter';

@@ -1,12 +1,10 @@
-using WarehouseSystem.Application.DTOs.Common;
-using WarehouseSystem.Application.DTOs.Products;
-using WarehouseSystem.Application.DTOs.Batches;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Domain.Enums;
 using WarehouseSystem.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
-using BatchDto = WarehouseSystem.Application.DTOs.Products.BatchDto;
+using BatchDto = WarehouseSystem.Application.DTOs.BatchDto;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
@@ -16,13 +14,13 @@ public class ProductService(AppDbContext db) : IProductService
     {
         var q = db.Products.Include(p => p.Category).AsQueryable();
         if (categoryId.HasValue) q = q.Where(p => p.CategoryId == categoryId);
-        
+
         if (!string.IsNullOrEmpty(search))
         {
             var s = search.ToLower();
             q = q.Where(p => p.Name.ToLower().Contains(s) || p.Sku.ToLower().Contains(s) || (p.Barcode != null && p.Barcode.ToLower().Contains(s)));
         }
-        
+
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
         if (!string.IsNullOrEmpty(status))
@@ -33,12 +31,12 @@ public class ProductService(AppDbContext db) : IProductService
             }
             else if (status.Equals("Low", StringComparison.OrdinalIgnoreCase))
             {
-                q = q.Where(p => p.Batches.SelectMany(b => b.Stocks).Sum(s => s.Quantity) <= p.MinStockLevel 
+                q = q.Where(p => p.Batches.SelectMany(b => b.Stocks).Sum(s => s.Quantity) <= p.MinStockLevel
                               && !p.Batches.Any(b => b.ExpiryDate < today && b.Stocks.Any(s => s.Quantity > 0)));
             }
             else if (status.Equals("OK", StringComparison.OrdinalIgnoreCase))
             {
-                q = q.Where(p => p.Batches.SelectMany(b => b.Stocks).Sum(s => s.Quantity) > p.MinStockLevel 
+                q = q.Where(p => p.Batches.SelectMany(b => b.Stocks).Sum(s => s.Quantity) > p.MinStockLevel
                               && !p.Batches.Any(b => b.ExpiryDate < today && b.Stocks.Any(s => s.Quantity > 0)));
             }
         }
@@ -79,8 +77,8 @@ public class ProductService(AppDbContext db) : IProductService
             .ToListAsync();
 
         return batches.Select(b => new BatchDto(
-            b.Id, b.ProductId, b.Product.Name, b.PurchasePrice, 
-            b.ManufactureDate, b.ExpiryDate, b.CreatedAt, 
+            b.Id, b.ProductId, b.Product.Name, b.PurchasePrice,
+            b.ManufactureDate, b.ExpiryDate, b.CreatedAt,
             b.Stocks.Sum(s => s.Quantity)));
     }
 
@@ -88,15 +86,15 @@ public class ProductService(AppDbContext db) : IProductService
     {
         var p = await db.Products.Include(p => p.Category).FirstOrDefaultAsync(p => p.Id == id)
             ?? throw new KeyNotFoundException($"Product {id} not found.");
-        
+
         var stock = await db.Stocks
             .Include(s => s.Cell).ThenInclude(c => c.Warehouse)
             .Include(s => s.Batch)
             .Where(s => s.Batch.ProductId == id && s.Quantity > 0)
             .OrderBy(s => s.Cell.Warehouse.Name)
             .Select(s => new ProductStockDistributionDto(
-                s.Cell.WarehouseId, s.Cell.Warehouse.Name, 
-                s.CellId, s.Cell.Name, 
+                s.Cell.WarehouseId, s.Cell.Warehouse.Name,
+                s.CellId, s.Cell.Name,
                 s.BatchId, s.Quantity, s.Batch.ExpiryDate))
             .ToListAsync();
 
@@ -105,21 +103,26 @@ public class ProductService(AppDbContext db) : IProductService
         return new ProductFullDetail(Map(p), stock, batches);
     }
 
-    public async Task<int> CreateAsync(CreateProductRequest request)
+    public async Task<int> CreateAsync(ProductRequest request)
     {
         var unit = Enum.Parse<ProductUnit>(request.Unit, true);
         var p = new Product
         {
-            Name = request.Name, Sku = request.Sku, Barcode = request.Barcode,
-            Unit = unit, UnitVolume = request.UnitVolume, MinStockLevel = request.MinStockLevel,
-            CategoryId = request.CategoryId, Description = request.Description
+            Name = request.Name,
+            Sku = request.Sku,
+            Barcode = request.Barcode,
+            Unit = unit,
+            UnitVolume = request.UnitVolume,
+            MinStockLevel = request.MinStockLevel,
+            CategoryId = request.CategoryId,
+            Description = request.Description
         };
         db.Products.Add(p);
         await db.SaveChangesAsync();
         return p.Id;
     }
 
-    public async Task UpdateAsync(int id, UpdateProductRequest request)
+    public async Task UpdateAsync(int id, ProductRequest request)
     {
         var p = await db.Products.FindAsync(id) ?? throw new KeyNotFoundException($"Product {id} not found.");
         p.Name = request.Name; p.Sku = request.Sku; p.Barcode = request.Barcode;

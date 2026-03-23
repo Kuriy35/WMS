@@ -5,14 +5,7 @@ import type { CreateDocumentRequest } from '../../types';
 import toast from 'react-hot-toast';
 import Select from 'react-select';
 import { 
-  ArrowLeft, ArrowRight, Trash, Plus, 
-  FileText, List, AlertCircle, CheckCircle2, 
-  Inbox, ArrowLeftRight, XCircle, 
-  Briefcase, Boxes, Info, Calculator, Zap,
-  Terminal, Binary, Scan, Fingerprint, MapPin,
-  Cpu, Box, ChevronRight, Radio, Laptop,
-  Signal, ShieldAlert, Edit, Check, Pencil,
-  Eye, ShieldQuestion, Calendar, Package, UserCheck
+  ArrowLeft
 } from 'lucide-react';
 import { mapUnit } from '../../utils/formatters';
 

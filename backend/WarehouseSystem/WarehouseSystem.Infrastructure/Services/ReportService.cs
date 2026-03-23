@@ -1,10 +1,8 @@
 using System.Globalization;
-using System.Linq;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
 using NpgsqlTypes;
-using WarehouseSystem.Application.DTOs.Common;
-using WarehouseSystem.Application.DTOs.Reports;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Infrastructure.Data;
 
@@ -29,7 +27,7 @@ public class ReportService(AppDbContext db) : IReportService
               AND (@search IS NULL OR ps.product_name ILIKE '%' || @search || '%' OR ps.sku ILIKE '%' || @search || '%')
               AND (@catId IS NULL OR p.category_id = @catId)
             """;
-        
+
         // Add status filter if needed manually or just use the view's flags
         if (!string.IsNullOrEmpty(status))
         {
@@ -86,7 +84,7 @@ public class ReportService(AppDbContext db) : IReportService
                 d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(),
                 d.DateCreated, d.ClosedAt, d.User.FullName,
                 d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit),
-                d.Type == Domain.Enums.DocumentType.WriteOff && d.Notes != null && d.Notes.StartsWith("INV:") 
+                d.Type == Domain.Enums.DocumentType.WriteOff && d.Notes != null && d.Notes.StartsWith("INV:")
                     ? "Списання за результатами інвентаризації" : d.Notes))
             .ToListAsync();
 
@@ -125,13 +123,13 @@ public class ReportService(AppDbContext db) : IReportService
 
     public async Task<PagedResponse<ExpiringBatchDto>> GetExpiringBatchesAsync(int daysAhead, int? warehouseId = null, string? search = null, int? categoryId = null, int page = 1, int pageSize = 20)
     {
-        var today  = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var cutoff = today.AddDays(daysAhead);
 
         var q = db.Batches.AsQueryable();
         q = q.Where(b => b.ExpiryDate != null && b.ExpiryDate >= today && b.ExpiryDate <= cutoff && !b.Product.IsDeleted);
 
-        if (warehouseId.HasValue) 
+        if (warehouseId.HasValue)
             q = q.Where(b => b.Stocks.Any(s => s.Cell.WarehouseId == warehouseId));
         if (!string.IsNullOrEmpty(search))
             q = q.Where(b => EF.Functions.ILike(b.Product.Name, $"%{search}%") || EF.Functions.ILike(b.Product.Sku, $"%{search}%"));
@@ -139,14 +137,14 @@ public class ReportService(AppDbContext db) : IReportService
             q = q.Where(b => b.Product.CategoryId == categoryId);
 
         var baseQuery = q.Select(b => new
-            {
-                b.Id,
-                ProductName = b.Product.Name,
-                b.Product.Sku,
-                Unit = b.Product.Unit.ToString(),
-                ExpiryDate = b.ExpiryDate!.Value,
-                TotalQty = b.Stocks.Sum(s => s.Quantity)
-            })
+        {
+            b.Id,
+            ProductName = b.Product.Name,
+            b.Product.Sku,
+            Unit = b.Product.Unit.ToString(),
+            ExpiryDate = b.ExpiryDate!.Value,
+            TotalQty = b.Stocks.Sum(s => s.Quantity)
+        })
             .Where(x => x.TotalQty > 0);
 
         var totalCount = await baseQuery.CountAsync();

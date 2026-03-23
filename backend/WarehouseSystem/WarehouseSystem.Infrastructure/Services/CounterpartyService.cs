@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
-using WarehouseSystem.Application.DTOs.Common;
-using WarehouseSystem.Application.DTOs.Counterparties;
+using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Domain.Enums;
@@ -19,7 +18,7 @@ public class CounterpartyService(AppDbContext db) : ICounterpartyService
         if (!string.IsNullOrEmpty(search))
         {
             var s = search.ToLower();
-            q = q.Where(c => c.Name.ToLower().Contains(s) || 
+            q = q.Where(c => c.Name.ToLower().Contains(s) ||
                              (c.ContactPerson != null && c.ContactPerson.ToLower().Contains(s)) ||
                              (c.Email != null && c.Email.ToLower().Contains(s)));
         }
@@ -28,9 +27,9 @@ public class CounterpartyService(AppDbContext db) : ICounterpartyService
         var dbItems = await q.OrderBy(c => c.Name).Skip((page - 1) * pageSize).Take(pageSize)
             .Select(c => new { c.Id, c.Name, c.Type, c.ContactPerson, c.Phone, c.Email, c.Address })
             .ToListAsync();
-        
+
         var items = dbItems.Select(c => new CounterpartyResponse(c.Id, c.Name, c.Type.ToString().ToLower(), c.ContactPerson, c.Phone, c.Email, c.Address));
-        
+
         return new PagedResponse<CounterpartyResponse>(items, totalCount, page, pageSize);
     }
 
@@ -40,20 +39,23 @@ public class CounterpartyService(AppDbContext db) : ICounterpartyService
         return new CounterpartyResponse(c.Id, c.Name, c.Type.ToString().ToLower(), c.ContactPerson, c.Phone, c.Email, c.Address);
     }
 
-    public async Task<int> CreateAsync(CreateCounterpartyRequest request)
+    public async Task<int> CreateAsync(CounterpartyRequest request)
     {
         var c = new Counterparty
         {
-            Name = request.Name, Type = Enum.Parse<CounterpartyType>(request.Type, true),
-            ContactPerson = request.ContactPerson, Phone = request.Phone,
-            Email = request.Email, Address = request.Address
+            Name = request.Name,
+            Type = Enum.Parse<CounterpartyType>(request.Type, true),
+            ContactPerson = request.ContactPerson,
+            Phone = request.Phone,
+            Email = request.Email,
+            Address = request.Address
         };
         db.Counterparties.Add(c);
         await db.SaveChangesAsync();
         return c.Id;
     }
 
-    public async Task UpdateAsync(int id, UpdateCounterpartyRequest request)
+    public async Task UpdateAsync(int id, CounterpartyRequest request)
     {
         var c = await db.Counterparties.FindAsync(id) ?? throw new KeyNotFoundException($"Counterparty {id} not found.");
         c.Name = request.Name; c.Type = Enum.Parse<CounterpartyType>(request.Type, true);

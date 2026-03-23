@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import api from '../../api/client';
-import { Lock, User, ShieldAlert, ArrowRight, Warehouse, Mail, Phone, Fingerprint } from 'lucide-react';
 import './LoginPage.css';
 
 export default function LoginPage() {
