@@ -21,8 +21,8 @@ public class AuthService(
             .Include(u => u.Role)
             .FirstOrDefaultAsync(u => u.Username == request.Username && !u.IsDeleted);
 
-        if (user is null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
-            throw new UnauthorizedAccessException("Invalid username or password.");
+        if (user is null || request.Password != user.Password)
+            throw new UnauthorizedAccessException("Невірний логін або пароль");
 
 
         var accessToken = jwt.Generate(user.Id, user.Role.Name, out var exp);
@@ -51,10 +51,10 @@ public class AuthService(
             .FirstOrDefaultAsync(r => r.TokenHash == hash && !r.IsRevoked);
 
         if (stored is null || stored.ExpiresAt < DateTime.UtcNow)
-            throw new UnauthorizedAccessException("Refresh token is invalid or expired.");
+            throw new UnauthorizedAccessException("Токен оновлення недійсний або прострочений");
 
         if (stored.User.IsDeleted)
-            throw new UnauthorizedAccessException("Account is deleted.");
+            throw new UnauthorizedAccessException("Обліковий запис видалено");
 
         // Rotate: revoke old, issue new
         stored.IsRevoked = true;
@@ -89,7 +89,7 @@ public class AuthService(
             .IgnoreQueryFilters()
             .Include(u => u.Role)
             .FirstOrDefaultAsync(u => u.Id == userId)
-            ?? throw new KeyNotFoundException("User not found.");
+            ?? throw new KeyNotFoundException("Користувача не знайдено");
 
         return new CurrentUserResponse(user.Id, user.Username, user.FullName, user.Email, user.Role.Name, user.IsSystem, user.Phone);
     }
@@ -106,3 +106,4 @@ public class AuthService(
     private static string GenerateCsrfToken() =>
         Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 }
+

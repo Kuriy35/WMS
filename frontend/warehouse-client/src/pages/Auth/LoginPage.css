@@ -1,50 +1,82 @@
+/* ── LoginPage.css: Clean Academic Design ────────────────────────────────────── */
 .login-container {
+  display: flex;
   min-height: 100vh;
+  background: #f1f5f9;
+  font-family: 'Inter', sans-serif;
+}
+
+.login-sidebar {
+  width: 400px;
+  background: #0f172a;
+  color: #fff;
+  padding: 4rem 3rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-shadow: 10px 0 30px rgba(0,0,0,0.1);
+}
+
+.login-sidebar-header h1 {
+  font-size: 2.5rem;
+  font-weight: 900;
+  line-height: 1;
+  color: #fff;
+  margin-bottom: 1.5rem;
+}
+
+.login-sidebar-header p {
+  color: #94a3b8;
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.sidebar-student-info {
+  border-top: 1px solid rgba(255,255,255,0.1);
+  padding-top: 2rem;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.student-tag {
+  color: #fff;
+  font-weight: 700;
+  display: block;
+  margin-top: 0.5rem;
+}
+
+.login-main-content {
+  flex: 1;
   display: flex;
   align-items: center;
   justify-content: center;
-  background-color: #f8fafc; /* bg-slate-50 */
-  padding: 1.5rem;
-  font-family: 'Inter', -apple-system, sans-serif;
+  padding: 2rem;
 }
 
 .login-card-wrapper {
+  background: #fff;
+  padding: 3.5rem;
+  border-radius: 12px;
   width: 100%;
-  max-width: 440px;
-  background: #ffffff;
-  padding: 3rem;
-  border-radius: 1rem;
-  border: 1px solid #e2e8f0; /* border-slate-200 */
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06); /* shadow-sm */
-  text-align: center;
+  max-width: 500px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  border: 1px solid #e2e8f0;
 }
 
 .login-branding {
   margin-bottom: 2.5rem;
 }
 
-.login-logo-box {
-  width: 64px;
-  height: 64px;
-  background-color: #f1f5f9; /* bg-slate-100 */
-  color: #475569; /* text-slate-600 */
-  border-radius: 0.75rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 0 auto 1.5rem;
-}
-
 .login-main-title {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #0f172a; /* text-slate-900 */
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #1e293b;
   margin-bottom: 0.5rem;
 }
 
 .login-description-text {
-  font-size: 0.875rem;
-  color: #64748b; /* text-slate-500 */
+  color: #64748b;
+  font-size: 0.9375rem;
 }
 
 .login-action-form {
@@ -54,100 +86,101 @@
 }
 
 .input-field-group {
-  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .field-label-text {
-  display: block;
-  font-size: 0.875rem;
-  font-weight: 500;
-  color: #475569; /* text-slate-600 */
-  margin-bottom: 0.5rem;
-}
-
-.field-input-container {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
-.field-icon {
-  position: absolute;
-  left: 0.75rem;
-  color: #94a3b8; /* text-slate-400 */
-  pointer-events: none;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #475569;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .field-input-box {
   width: 100%;
-  padding: 0.75rem 0.75rem 0.75rem 2.5rem;
-  background-color: #ffffff;
-  border: 1px solid #cbd5e1; /* border-slate-300 */
-  border-radius: 0.5rem;
+  padding: 0.875rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  outline: none;
   font-size: 1rem;
-  color: #0f172a;
   transition: all 0.2s;
+  background: #f8fafc;
 }
 
 .field-input-box:focus {
-  outline: none;
-  border-color: #64748b; /* border-slate-500 */
-  box-shadow: 0 0 0 2px rgba(100, 116, 139, 0.2); /* ring-slate-500 */
-}
-
-.field-input-box::placeholder {
-  color: #94a3b8;
+  border-color: #0f172a;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.05);
 }
 
 .login-status-error {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem;
-  background-color: #fef2f2;
-  border: 1px solid #fee2e2;
-  border-radius: 0.5rem;
-  color: #ef4444;
-  font-size: 0.875rem;
-  text-align: left;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .login-action-button {
-  width: 100%;
-  padding: 0.75rem;
-  background-color: #1e293b; /* bg-slate-800 */
-  color: #ffffff;
+  background: #0f172a;
+  color: #fff;
   border: none;
-  border-radius: 0.5rem;
+  padding: 1rem;
+  border-radius: 8px;
+  font-weight: 700;
   font-size: 1rem;
-  font-weight: 600;
   cursor: pointer;
-  transition: background-color 0.2s;
-  display: flex;
-  justify-content: center;
-  align-items: center;
+  transition: all 0.2s;
+  margin-top: 1rem;
 }
 
 .login-action-button:hover:not(:disabled) {
-  background-color: #0f172a; /* hover:bg-slate-900 */
+  background: #1e293b;
+  transform: translateY(-1px);
 }
 
 .login-action-button:disabled {
-  opacity: 0.7;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
-.flex-center-gap {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+.login-card-footer {
+  margin-top: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid #f1f5f9;
+  text-align: center;
+  font-size: 0.875rem;
+  color: #64748b;
+}
+
+.register-redirect-link {
+  background: none;
+  border: none;
+  color: #0f172a;
+  font-weight: 700;
+  cursor: pointer;
+  margin-left: 0.5rem;
+  text-decoration: underline;
+}
+
+.login-system-version {
+  text-align: center;
+  margin-top: 2rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+  font-family: monospace;
 }
 
 .auth-spinner {
-  width: 1.25rem;
-  height: 1.25rem;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  border-top-color: #ffffff;
+  width: 20px;
+  height: 20px;
+  border: 2px solid rgba(255,255,255,0.3);
+  border-top-color: #fff;
   border-radius: 50%;
   animation: auth-spin 0.6s linear infinite;
 }
@@ -156,28 +189,13 @@
   to { transform: rotate(360deg); }
 }
 
-.login-card-footer {
-  margin-top: 2rem;
-  font-size: 0.875rem;
-  color: #64748b;
+.flex-center-gap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
 }
 
-.register-redirect-link {
-  background: none;
-  border: none;
-  color: #334155;
-  font-weight: 600;
-  text-decoration: underline;
-  cursor: pointer;
-  margin-left: 0.25rem;
-}
-
-.register-redirect-link:hover {
-  color: #0f172a;
-}
-
-.login-system-version {
-  margin-top: 2rem;
-  font-size: 0.75rem;
-  color: #94a3b8;
+@media (max-width: 900px) {
+  .login-sidebar { display: none; }
 }

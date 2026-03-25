@@ -12,53 +12,59 @@ function BatchDetails({ productId, warehouseId }: { productId: number, warehouse
   if (isLoading) return (
     <div style={{ padding: '3rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem', background: 'var(--bg-muted)' }}>
        <div className="spinner-sm"></div>
-       <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Завантаження партій...</span>
+       <span style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Завантаження партій</span>
     </div>
   );
   
   if (batches.length === 0) return (
     <div style={{ padding: '4rem 2rem', textAlign: 'center', color: 'var(--text-muted)', background: 'var(--bg-muted)', borderBottom: '1px solid var(--border)' }}>
        <div style={{ fontSize: '0.9375rem', fontWeight: 600 }}>Активних партій не знайдено</div>
-       <p style={{ fontSize: '0.8125rem', marginTop: '0.25rem' }}>У даному розрізі запаси відсутні.</p>
+       <p style={{ fontSize: '0.8125rem', marginTop: '0.25rem' }}>У даному розрізі запаси відсутні</p>
     </div>
   );
   
   return (
     <div style={{ padding: '2rem', backgroundColor: 'var(--bg-slate-50)', borderBottom: '1px solid var(--border)' }}>
-      <div style={{ marginBottom: '1.5rem' }}>
-         <h4 style={{ margin: 0, fontSize: '0.9375rem', fontWeight: 700 }}>Перелік партій</h4>
+      <div style={{ marginBottom: '1.25rem' }}>
+         <h4 style={{ margin: 0, fontSize: '0.875rem', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#64748b' }}>Перелік партій</h4>
       </div>
-      <div className="table-container" style={{ background: '#fff' }}>
+      <div className="table-container" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
         <table className="table-premium">
           <thead>
             <tr>
-              <th>Дата виготовлення</th>
-              <th>Термін придатності</th>
-              <th>Ціна за одиницю</th>
-              <th style={{ textAlign: 'right' }}>Поточна кількість</th>
+              <th style={{ width: '35%', fontSize: '0.75rem' }}>Термін придатності</th>
+              <th style={{ width: '30%', textAlign: 'center', fontSize: '0.75rem' }}>Ціна за одиницю</th>
+              <th style={{ width: '35%', textAlign: 'right', fontSize: '0.75rem' }}>Залишки (Доступно / Резерв / Фізично)</th>
             </tr>
           </thead>
           <tbody>
             {batches.map((b: any) => {
               const isExpired = b.expiryDate && new Date(b.expiryDate) < new Date();
               return (
-                <tr key={b.id}>
-                  <td>{b.manufactureDate || '—'}</td>
-                  <td>
+                <tr key={b.id} style={{ height: '52px' }}>
+                  <td style={{ verticalAlign: 'middle' }}>
                     {b.expiryDate ? (
-                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: isExpired ? 'var(--danger)' : 'inherit', fontWeight: isExpired ? 600 : 400 }}>
+                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: isExpired ? '#ef4444' : '#1e293b', fontWeight: isExpired ? 800 : 600, fontSize: '0.875rem' }}>
                          {b.expiryDate}
-                         {isExpired && <span className="badge badge-cancelled" style={{ fontSize: '0.7rem', padding: '0.1rem 0.4rem' }}>Прострочено</span>}
+                         {isExpired && <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fee2e2', fontSize: '0.65rem', padding: '0.1rem 0.4rem', fontWeight: 800 }}>ПРОСТРОЧЕНО</span>}
                        </div>
                     ) : (
-                       <span style={{ color: 'var(--text-muted)', fontSize: '0.8125rem' }}>Термін необмежений</span>
+                       <span style={{ color: '#94a3b8', fontSize: '0.8125rem', fontWeight: 500 }}>Термін необмежений</span>
                     )}
                   </td>
-                  <td style={{ fontWeight: 600, color: 'var(--success)' }}>
-                     {b.purchasePrice?.toFixed(2)} ₴
+                  <td style={{ textAlign: 'center', verticalAlign: 'middle' }}>
+                    <span style={{ fontWeight: 800, color: '#10b981', fontSize: '0.9375rem' }}>
+                      {b.purchasePrice?.toFixed(2)} ₴
+                    </span>
                   </td>
-                  <td style={{ textAlign: 'right' }}>
-                    <span style={{ fontWeight: 700, fontSize: '1.125rem' }}>{(b.quantity ?? 0).toLocaleString()}</span>
+                  <td style={{ textAlign: 'right', verticalAlign: 'middle' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.1rem' }}>
+                       <div style={{ fontSize: '1rem', fontWeight: 900, color: '#1e293b' }}>
+                          {(b.availableQuantity ?? 0).toLocaleString()} <span style={{ fontSize: '0.65rem', color: '#64748b', fontWeight: 700 }}>{mapUnit(b.unit)}</span>
+                       </div>
+                       <div style={{ fontSize: '0.725rem', color: '#64748b', fontWeight: 700 }}>В РЕЗЕРВІ: {(b.reservedQuantity ?? 0).toLocaleString()}</div>
+                       <div style={{ fontSize: '0.65rem', color: '#94a3b8', fontWeight: 600 }}>ФІЗИЧНО: {(b.quantity ?? 0).toLocaleString()}</div>
+                    </div>
                   </td>
                 </tr>
               );
@@ -117,7 +123,7 @@ export default function StockPage() {
         <div>
           <h1 className="page-title" style={{ color: '#1e293b' }}>Залишки товарів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Моніторинг запасів по всіх складах.
+            Моніторинг запасів по всіх складах
           </p>
         </div>
       </div>
@@ -281,7 +287,7 @@ export default function StockPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <p>Записів не знайдено.</p>
+            <p>Записів не знайдено</p>
           </div>
         )}
       </div>

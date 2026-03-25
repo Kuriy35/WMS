@@ -3,8 +3,8 @@ import { useCounterparties, useCreateCounterparty, useDeleteCounterparty, useUpd
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { 
-  Trash2, Search, X, Pencil, Check
-} from 'lucide-react';
+   Trash2, Search, X, Pencil, Check
+ } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
 import { extractError } from '../../utils/formatters';
@@ -35,6 +35,11 @@ export default function CounterpartiesPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const phoneRegex = /^[\d\s+\-()]*$/;
+    if (form.phone && !phoneRegex.test(form.phone)) {
+      toast.error('Номер телефону може містити лише цифри, пробіли та символи +, -, (, ).');
+      return;
+    }
     try {
       if (editingCounterparty) {
         await updateCounterparty.mutateAsync({
@@ -89,7 +94,7 @@ export default function CounterpartiesPage() {
         <div>
           <h1 className="page-title" style={{ color: '#1e293b' }}>Список контрагентів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Керування списком постачальників та отримувачів товарів.
+            Керування списком постачальників та отримувачів товарів
           </p>
         </div>
         
@@ -117,7 +122,7 @@ export default function CounterpartiesPage() {
          <div style={{ flexShrink: 0, width: '250px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Тип партнерства</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterType} onChange={e => setFilterType(e.target.value)}>
-               <option value="">Весь довідник</option>
+               <option value="">Будь-який</option>
                <option value="supplier">Постачальник</option>
                <option value="customer">Замовник</option>
             </select>
@@ -160,22 +165,20 @@ export default function CounterpartiesPage() {
                   {partnerItems.map((p: any) => (
                     <tr key={p.id}>
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                          <div>
-                              <div style={{ fontWeight: 700, color: '#1e293b' }}>{p.name}</div>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', color: '#94a3b8' }}>
-                                {p.contactPerson || '-'}
-                              </div>
-                          </div>
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                          <span style={{ fontWeight: 700, color: '#1e293b' }}>{p.name}</span>
+                          <span style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                            {p.contactPerson || '-'}
+                          </span>
                         </div>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', fontSize: '0.8125rem' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#1e293b' }}>
-                              {p.email || '-'}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
+                          <div style={{ fontSize: '0.8125rem', color: '#1e293b' }}>
+                            {p.email || '-'}
                           </div>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#64748b' }}>
-                              {p.phone || '-'}
+                          <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>
+                            {p.phone || '-'}
                           </div>
                         </div>
                       </td>
@@ -218,7 +221,7 @@ export default function CounterpartiesPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <p>Записів не знайдено.</p>
+            <p>Записів не знайдено</p>
             <button className="btn btn-primary" onClick={() => setIsCreateModalOpen(true)} style={{ marginTop: '2rem' }}>
               Додати контрагента
             </button>
@@ -263,7 +266,7 @@ export default function CounterpartiesPage() {
 
               <div>
                 <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Контактний телефон</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.phone} onChange={e => setForm(f => ({...f, phone: e.target.value}))} placeholder="+380 (XX) XXX-XXXX" />
+                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.phone} onChange={e => setForm(f => ({...f, phone: e.target.value}))} placeholder="+380 (XX) XXX-XXXX" pattern="^[\d\s+\-()]*$" title="Лише цифри та символи +, -, (, ), пробіли" />
               </div>
 
               <div style={{ gridColumn: 'span 2' }}>

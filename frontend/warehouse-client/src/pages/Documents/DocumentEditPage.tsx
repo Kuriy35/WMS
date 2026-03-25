@@ -22,6 +22,11 @@ interface LineItemState {
   expiryDate: string;
   productName?: string; 
   availableQty?: number; 
+  physicalQty?: number;
+  reservedQty?: number;
+  unitVolume?: number;
+  freeCapacity?: number;
+  unit?: string;
 }
 
 export default function DocumentEditPage() {
@@ -32,7 +37,6 @@ export default function DocumentEditPage() {
   const [counterpartyId, setCounterpartyId] = useState<string>('');
   const [writeOffReason, setWriteOffReason] = useState<string>('');
   const [notes, setNotes] = useState<string>('');
-  const [error, setError] = useState<string | null>(null);
 
   const writeOffReasons = useMemo(() => [
     { value: 'EXP', label: 'Прострочення' },
@@ -89,16 +93,20 @@ export default function DocumentEditPage() {
   
   const batchOptions = useMemo(() => batches.map((b: any) => ({ 
     value: String(b.id), 
-    label: `№${b.id} - ${b.productName} [Залишок: ${b.quantity}]`,
-    available: b.quantity,
+    label: `№${b.id} - ${b.productName} [Доступно: ${b.availableQuantity} ${mapUnit(b.unit)}]`,
+    available: b.availableQuantity,
+    physical: b.quantity,
+    reserved: b.reservedQuantity,
     price: b.purchasePrice,
     cellId: b.cellId,
-    cellName: b.cellName
+    productId: b.productId,
+    unit: mapUnit(b.unit)
   })), [batches]);
 
-  const productOptions = useMemo(() => products.map((p: any) => ({ value: String(p.id), label: `${p.name} (${p.sku})` })), [products]);
+  const productOptions = useMemo(() => products.map((p: any) => ({ value: String(p.id), label: `${p.name} (${p.sku})`, unitVolume: p.unitVolume })), [products]);
   
   const srcCellOptions = useMemo(() => srcWarehouse?.cells?.map((c: any) => ({ value: String(c.id), label: c.name })) || [], [srcWarehouse]);
+  const dstCellOptions = useMemo(() => dstWarehouse?.cells?.map((c: any) => ({ value: String(c.id), label: c.name, freeCapacity: c.freeCapacity })) || [], [dstWarehouse]);
   
   // Custom cell options for each row that include stock context and filtering
   const getFilteredSrcCellOptions = (batchId: number, currentProductId: number) => {
@@ -113,57 +121,66 @@ export default function DocumentEditPage() {
     
     return relevantBatches.map(b => ({
       value: String(b.cellId),
-      label: `${b.cellName} (Залишок: ${b.quantity} ${mapUnit(b.unit)})`,
-      available: b.quantity
+      label: `${b.cellName} (Доступно: ${b.availableQuantity} ${mapUnit(b.unit)})`,
+      available: b.availableQuantity
     }));
   };
 
-  const dstCellOptions = useMemo(() => dstWarehouse?.cells?.map((c: any) => ({ value: String(c.id), label: c.name })) || [], [dstWarehouse]);
 
   const [details, setDetails] = useState<LineItemState[]>([
     { batchId: 0, productId: 0, cellSrcId: null, cellDstId: null, quantity: 0, pricePerUnit: 0, manufactureDate: '', expiryDate: '' },
   ]);
 
   const handleDetailChange = (index: number, field: keyof LineItemState, value: any) => {
-    setDetails((rows) =>
-      rows.map((row, i) => {
-        if (i !== index) return row;
-        
-        let update = { ...row, [field]: value };
+    const row = details[index];
+    let update = { ...row, [field]: value };
 
-        if (field === 'batchId' && !isInbound) {
-          const opt = batchOptions.find(o => o.value === String(value));
-          if (opt) {
-            update.availableQty = opt.available;
-            update.pricePerUnit = opt.price;
-            update.cellSrcId    = opt.cellId;
-          }
-        }
+    if (field === 'batchId' && !isInbound) {
+      const opt = batchOptions.find(o => o.value === String(value));
+      if (opt) {
+        update.availableQty = opt.available;
+        update.physicalQty = opt.physical;
+        update.reservedQty = opt.reserved;
+        update.pricePerUnit = opt.price;
+        update.cellSrcId = opt.cellId;
+        update.unit = opt.unit;
+      }
+    }
 
-        if (field === 'quantity') {
-          update.quantity = Number(value || 0);
-        }
+    if (field === 'quantity') {
+      const qty = Number(value || 0);
+      update.quantity = qty;
+      
+      if ((isWriteOff || isTransfer || isOutbound) && update.availableQty !== undefined && qty > update.availableQty) {
+        toast.error(`Недостатньо доступного товару (Доступно: ${update.availableQty})`, { id: `qty-check-${index}` });
+      }
+    }
 
-        if (field === 'cellSrcId' && !isInbound) {
-           const rowProduct = update.batchId || update.productId;
-           if (rowProduct) {
-              const opts = getFilteredSrcCellOptions(update.batchId, update.productId);
-              const selectedOpt = opts.find(o => o.value === String(value));
-              if (selectedOpt) {
-                 update.availableQty = selectedOpt.available;
-              }
-           }
-        }
+    if (field === 'cellSrcId' && !isInbound) {
+      const opts = getFilteredSrcCellOptions(update.batchId, update.productId);
+      const selectedOpt = opts.find(o => o.value === String(value));
+      if (selectedOpt) {
+        update.availableQty = selectedOpt.available;
+      }
+    }
 
-        if (['batchId', 'productId', 'pricePerUnit'].includes(field)) {
-          (update as any)[field] = Number(value || 0);
-        } else if (['cellSrcId', 'cellDstId'].includes(field)) {
-          (update as any)[field] = value === '' || value === null ? null : Number(value);
-        }
+    if (field === 'productId' && isInbound) {
+      const opt = productOptions.find(o => o.value === String(value));
+      if (opt) update.unitVolume = opt.unitVolume;
+    }
 
-        return update;
-      })
-    );
+    if (field === 'cellDstId' && isInbound) {
+      const opt = dstCellOptions.find(o => o.value === String(value));
+      if (opt) update.freeCapacity = opt.freeCapacity;
+    }
+
+    if (['batchId', 'productId', 'pricePerUnit', 'quantity'].includes(field)) {
+      (update as any)[field] = Number(value || 0);
+    } else if (['cellSrcId', 'cellDstId'].includes(field)) {
+      (update as any)[field] = value === '' || value === null ? null : Number(value);
+    }
+
+    setDetails(prev => prev.map((r, i) => i === index ? update : r));
   };
 
   const addRow = () => {
@@ -178,21 +195,20 @@ export default function DocumentEditPage() {
   };
 
   const handleSubmit = async () => {
-    setError(null);
     
     if (!isInbound && !warehouseSrcId) {
-      toast.error('Потрібно вибрати склад відправлення.');
+      toast.error('Потрібно вибрати склад відправлення', { id: 'header-val' });
       return;
     }
     if (isTransfer && !warehouseDstId) {
-      toast.error('Потрібно вибрати склад отримання.');
+      toast.error('Потрібно вибрати склад отримання', { id: 'header-val' });
       return;
     }
 
     let finalNotes = notes || null;
     if (isWriteOff) {
       if (!writeOffReason) {
-        toast.error('Потрібна причина для списання.');
+        toast.error('Потрібна причина для списання', { id: 'header-val' });
         return;
       }
       const reasonLabel = writeOffReasons.find(r => r.value === writeOffReason)?.label;
@@ -202,9 +218,30 @@ export default function DocumentEditPage() {
     if (isTransfer && warehouseSrcId === warehouseDstId) {
       for (let i = 0; i < details.length; i++) {
         if (details[i].cellSrcId === details[i].cellDstId) {
-          toast.error(`Запис #${i + 1}: Склад відправлення та отримання мають бути різними.`);
+          toast.error(`Запис #${i + 1}: Склад відправлення та отримання мають бути різними`, { id: `row-val-${i}` });
           return;
         }
+      }
+    }
+
+    // Line Validation
+    for (let i = 0; i < details.length; i++) {
+      const d = details[i];
+      if (isInbound && !d.productId) {
+        toast.error(`Запис #${i + 1}: Виберіть товар`, { id: `row-val-${i}` });
+        return;
+      }
+      if (!isInbound && !d.batchId) {
+        toast.error(`Запис #${i + 1}: Виберіть партію товару`, { id: `row-val-${i}` });
+        return;
+      }
+      if (d.quantity <= 0) {
+        toast.error(`Запис #${i + 1}: Кількість повинна бути більшою за 0`, { id: `row-val-${i}` });
+        return;
+      }
+      if (isInbound && d.cellDstId && d.unitVolume && d.freeCapacity && (d.quantity * d.unitVolume > d.freeCapacity)) {
+        toast.error(`Прихід: недостатньо вільного місця в комірці #${d.cellDstId} (потрібно: ${(d.quantity * d.unitVolume).toFixed(2)}, доступно: ${d.freeCapacity.toFixed(2)})`, { id: `row-val-${i}` });
+        return;
       }
     }
 
@@ -237,35 +274,28 @@ export default function DocumentEditPage() {
       }));
     }
 
+    const hasShortage = !isInbound && details.some(d => d.quantity > (d.availableQty || 0));
+
+    // Strict validation for stock
+    if (!isInbound && hasShortage) {
+       const invalidItem = details.find(d => d.quantity > (d.availableQty || 0));
+       toast.error(`Недостатньо доступного товару (Доступно: ${invalidItem?.availableQty})`, { id: 'stock-val' });
+       return;
+    }
+
     try {
       await createDoc.mutateAsync(payload);
       
-      const hasShortage = !isInbound && details.some(d => d.quantity > (d.availableQty || 0));
-      if (hasShortage) {
-        toast('Документ збережено як чернетку. Для завершення потрібно поповнити запаси.', {
-          id: 'stock-warn',
-          icon: '⚠️',
-          style: {
-            borderRadius: '10px',
-            background: '#fffbeb',
-            color: '#854d0e',
-            border: '1px solid #fef08a',
-            fontWeight: 600
-          },
-          duration: 5000
-        });
-      } else {
-        toast.success('Документ створено.');
-      }
+        toast.success('Документ створено', { id: 'save-status' });
       navigate('/documents');
     } catch (err: any) {
-      const apiError = err?.response?.data?.error ?? err?.response?.data?.message ?? 'Не вдалося створити документ.';
-      toast.error(typeof apiError === 'string' ? apiError : 'Не вдалося створити документ.');
-      setError(typeof apiError === 'string' ? apiError : 'Не вдалося створити документ.');
+      const apiError = err?.response?.data?.error ?? err?.response?.data?.message ?? 'Не вдалося створити документ';
+      toast.error(typeof apiError === 'string' ? apiError : 'Не вдалося створити документ', { id: 'save-status' });
     }
   };
 
   const grandTotal = details.reduce((sum, d) => sum + (d.quantity || 0) * (d.pricePerUnit || 0), 0);
+  const totalQty = details.reduce((sum, d) => sum + (d.quantity || 0), 0);
 
   const customSelectStyles = {
     control: (base: any, state: any) => ({ 
@@ -290,6 +320,8 @@ export default function DocumentEditPage() {
     })
   };
 
+  const isSubmitDisabled = createDoc.isPending || (isInbound && details.some(d => d.cellDstId && d.unitVolume && d.freeCapacity && (d.quantity * d.unitVolume > d.freeCapacity)));
+
   return (
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
@@ -304,18 +336,14 @@ export default function DocumentEditPage() {
             </h1>
             <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
               {isTransfer && warehouseSrcId && warehouseSrcId === warehouseDstId 
-                ? 'Оформіть рух товарів між комірками в межах одного складу.' 
-                : 'Заповніть інформацію для створення нового складського документа.'}
+                ? 'Оформіть рух товарів між комірками в межах одного складу' 
+                : 'Заповніть інформацію для створення нового складського документа'}
             </p>
           </div>
         </div>
       </div>
 
-      {error && (
-        <div className="card" style={{ borderLeft: '4px solid #ef4444', backgroundColor: '#fef2f2', display: 'flex', alignItems: 'center', gap: '1.25rem', padding: '1.5rem', marginBottom: '2.5rem', border: '1px solid #fee2e2' }}>
-          <p style={{ margin: 0, color: '#b91c1c', fontWeight: 700, fontSize: '0.9375rem' }}>ПОМИЛКА: {error}</p>
-        </div>
-      )}
+
 
       <div className="card" style={{ padding: 0, border: '1px solid #e2e8f0', overflow: 'hidden' }}>
         <div className="tab-group" style={{ marginBottom: 0, padding: '0.5rem', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', gap: '0.5rem' }}>
@@ -416,7 +444,7 @@ export default function DocumentEditPage() {
 
               <div style={{ gridColumn: 'span 2', display: 'flex', justifyContent: 'flex-end', marginTop: '1rem' }}>
                 <button type="button" className="btn btn-primary" onClick={() => setStep(2)} style={{ padding: '0 1.5rem', height: '36px', fontSize: '0.875rem', fontWeight: 600, background: '#1e293b', color: '#fff', border: 'none', borderRadius: '6px' }}>
-                  Створити специфікацію товару
+                  Додати деталі документа
                 </button>
               </div>
             </div>
@@ -428,7 +456,7 @@ export default function DocumentEditPage() {
                 <table className="table-premium">
                   <thead style={{ background: '#f8fafc' }}>
                     <tr>
-                      <th style={{ width: isInbound ? '30%' : '35%' }}>ТОВАР</th>
+                      <th style={{ width: isInbound ? '30%' : '35%' }}>ТОВАРИ</th>
                       {isInbound && <th style={{ width: '15%' }}>Термін придатності</th>}
                       {!isInbound && <th style={{ width: '17%' }}>КОМІРКА</th>}
                       {(isInbound || isTransfer) && <th style={{ width: '17%' }}>КОМІРКА</th>}
@@ -439,119 +467,155 @@ export default function DocumentEditPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {details.map((d, i) => (
-                      <tr key={i}>
-                        <td>
-                          {isInbound ? (
-                            <Select
-                              styles={customSelectStyles}
-                              options={productOptions}
-                              value={productOptions.find(o => o.value === String(d.productId)) || null}
-                              onChange={(opt: any) => handleDetailChange(i, 'productId', opt ? opt.value : '')}
-                              placeholder="Пошук товару..."
-                            />
-                          ) : (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                    {details.map((d, i) => {
+                      const reqVol = d.quantity * (d.unitVolume || 0);
+                      const isOverfilled = isInbound && d.cellDstId && d.unitVolume && d.freeCapacity && (reqVol > d.freeCapacity);
+                      const shortage = isOverfilled ? (reqVol - d.freeCapacity!) : 0;
+                      
+                      return (
+                        <tr key={i}>
+                          <td>
+                            {isInbound ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
+                               <div style={{ fontSize: '0.75rem', color: '#0f172a', fontWeight: 800 }}>Доступно: {d.availableQty ?? 0} {d.unit}</div>
+                               <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>В резерві: {d.reservedQty ?? 0} {d.unit}</div>
+                               <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Фізично: {d.physicalQty ?? 0} {d.unit}</div>
+                                <Select
+                                  styles={customSelectStyles}
+                                  options={productOptions}
+                                  value={productOptions.find(o => o.value === String(d.productId)) || null}
+                                  onChange={(opt: any) => handleDetailChange(i, 'productId', opt ? opt.value : '')}
+                                  placeholder="Пошук товару..."
+                                />
+                              </div>
+                            ) : (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                                <Select
+                                  styles={customSelectStyles}
+                                  options={batchOptions}
+                                  value={batchOptions.find(o => o.value === String(d.batchId)) || null}
+                                  onChange={(opt: any) => handleDetailChange(i, 'batchId', opt ? opt.value : '')}
+                                  placeholder="Виберіть партію..."
+                                />
+                                {d.availableQty !== undefined && (
+                                  <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, paddingLeft: '0.5rem' }}>
+                                    Доступно: <strong style={{ color: '#10b981' }}>{d.availableQty}</strong> | Фізично: {d.physicalQty}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          {isInbound && (
+                            <td>
+                              <input 
+                                type="date" 
+                                className="input" 
+                                value={d.expiryDate} 
+                                onChange={(e) => handleDetailChange(i, 'expiryDate', e.target.value)}
+                                style={{ height: '36px', fontSize: '0.8125rem', border: '1px solid #e2e8f0', borderRadius: '6px' }}
+                              />
+                            </td>
+                          )}
+                          {!isInbound && (
+                            <td>
                               <Select
                                 styles={customSelectStyles}
-                                options={batchOptions}
-                                value={batchOptions.find(o => o.value === String(d.batchId)) || null}
-                                onChange={(opt: any) => handleDetailChange(i, 'batchId', opt ? opt.value : '')}
-                                placeholder="Пошук партії..."
+                                options={getFilteredSrcCellOptions(d.batchId, d.productId)}
+                                value={getFilteredSrcCellOptions(d.batchId, d.productId).find(o => o.value === String(d.cellSrcId)) || null}
+                                onChange={(opt: any) => handleDetailChange(i, 'cellSrcId', opt ? opt.value : '')}
+                                placeholder="Комірка..."
                               />
-                              {d.availableQty !== undefined && (
-                                <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, paddingLeft: '0.5rem' }}>
-                                  Доступно: <strong style={{ color: '#10b981' }}>{d.availableQty} од.</strong>
-                                </span>
+                            </td>
+                          )}
+                          {(isInbound || isTransfer) && (
+                            <td>
+                              <Select
+                                styles={{
+                                  ...customSelectStyles,
+                                  control: (base: any) => ({
+                                    ...base,
+                                    borderColor: isOverfilled ? '#ef4444' : base.borderColor,
+                                    '&:hover': {
+                                      borderColor: isOverfilled ? '#ef4444' : base.borderColor
+                                    }
+                                  })
+                                }}
+                                options={dstCellOptions}
+                                value={dstCellOptions.find(o => o.value === String(d.cellDstId)) || null}
+                                onChange={(opt: any) => handleDetailChange(i, 'cellDstId', opt ? opt.value : '')}
+                                placeholder="Комірка..."
+                              />
+                            </td>
+                          )}
+
+                          <td style={{ textAlign: 'right' }}>
+                            <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                              <input 
+                                className="input" 
+                                type="number" 
+                                value={d.quantity} 
+                                onChange={(e) => handleDetailChange(i, 'quantity', e.target.value)} 
+                                style={{ 
+                                  textAlign: 'right', 
+                                  fontWeight: 700, 
+                                  border: '1px solid', 
+                                  borderColor: isOverfilled || (!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty) ? '#ef4444' : '#e2e8f0', 
+                                  height: '36px', 
+                                  width: '80px',
+                                  fontSize: '0.875rem',
+                                  color: isOverfilled || (!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty) ? '#ef4444' : '#1e293b',
+                                  background: isOverfilled || (!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty) ? '#fef2f2' : '#fff',
+                                  borderRadius: '6px'
+                                }}
+                              />
+                              {isOverfilled && (
+                                <div style={{ 
+                                  color: '#ef4444', 
+                                  fontSize: '0.65rem', 
+                                  fontWeight: 800, 
+                                  marginTop: '0.25rem',
+                                  textTransform: 'uppercase'
+                                }}>
+                                  Нестача місця: {shortage.toFixed(2)} м³
+                                </div>
+                              )}
+                              {!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty && (
+                                <div style={{ 
+                                  display: 'flex', 
+                                  alignItems: 'center', 
+                                  gap: '0.25rem', 
+                                  color: '#ef4444', 
+                                  fontSize: '0.65rem', 
+                                  fontWeight: 800, 
+                                  marginTop: '0.25rem',
+                                  textTransform: 'uppercase'
+                                }}>
+                                  Недостатньо доступного товару
+                                </div>
                               )}
                             </div>
-                          )}
-                        </td>
-
-                        {isInbound && (
-                          <td>
-                            <input className="input" type="date" value={d.expiryDate} onChange={(e) => handleDetailChange(i, 'expiryDate', e.target.value)} style={{ width: '100%', border: '1px solid #e2e8f0', height: '36px', fontSize: '0.875rem' }} />
                           </td>
-                        )}
-
-                        {!isInbound && (
-                          <td>
-                            <Select
-                              styles={customSelectStyles}
-                              options={getFilteredSrcCellOptions(d.batchId, d.productId)}
-                              value={getFilteredSrcCellOptions(d.batchId, d.productId).find(o => o.value === String(d.cellSrcId)) || null}
-                              onChange={(opt: any) => handleDetailChange(i, 'cellSrcId', opt ? opt.value : '')}
-                              placeholder="Комірка"
-                            />
-                          </td>
-                        )}
-                        
-                        {(isInbound || isTransfer) && (
-                          <td>
-                            <Select
-                              styles={customSelectStyles}
-                              options={dstCellOptions}
-                              value={dstCellOptions.find(o => o.value === String(d.cellDstId)) || null}
-                              onChange={(opt: any) => handleDetailChange(i, 'cellDstId', opt ? opt.value : '')}
-                              placeholder="Комірка"
-                            />
-                          </td>
-                        )}
-
-                        <td style={{ textAlign: 'right' }}>
-                          <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                          <td style={{ textAlign: 'right' }}>
                             <input 
                               className="input" 
                               type="number" 
-                              value={d.quantity} 
-                              onChange={(e) => handleDetailChange(i, 'quantity', e.target.value)} 
-                              style={{ 
-                                textAlign: 'right', 
-                                fontWeight: 700, 
-                                border: '1px solid', 
-                                borderColor: (!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty) ? '#ef4444' : '#e2e8f0', 
-                                height: '36px', 
-                                fontSize: '0.875rem',
-                                color: (!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty) ? '#ef4444' : '#1e293b',
-                                background: (!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty) ? '#fef2f2' : '#fff'
-                              }}
+                              value={d.pricePerUnit} 
+                              onChange={(e) => handleDetailChange(i, 'pricePerUnit', e.target.value)} 
+                              style={{ textAlign: 'right', fontWeight: 600, color: '#10b981', border: '1px solid #e2e8f0', height: '36px', fontSize: '0.875rem' }}
+                              readOnly={!isInbound}
                             />
-                            {!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty && (
-                              <div style={{ 
-                                display: 'flex', 
-                                alignItems: 'center', 
-                                gap: '0.25rem', 
-                                color: '#ef4444', 
-                                fontSize: '0.65rem', 
-                                fontWeight: 800, 
-                                marginTop: '0.25rem',
-                                textTransform: 'uppercase'
-                              }}>
-                                Нестача: {(d.quantity - d.availableQty).toLocaleString()}
-                              </div>
-                            )}
-                          </div>
-                        </td>
-                        <td style={{ textAlign: 'right' }}>
-                          <input 
-                            className="input" 
-                            type="number" 
-                            value={d.pricePerUnit} 
-                            onChange={(e) => handleDetailChange(i, 'pricePerUnit', e.target.value)} 
-                            style={{ textAlign: 'right', fontWeight: 600, color: '#10b981', border: '1px solid #e2e8f0', height: '36px', fontSize: '0.875rem' }}
-                            readOnly={!isInbound}
-                          />
-                        </td>
-                        <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e293b', fontSize: '0.875rem' }}>
-                           {((d.quantity || 0) * (d.pricePerUnit || 0)).toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <button type="button" className="btn btn-ghost" onClick={() => removeRow(i)} style={{ color: '#ef4444', border: '1px solid #fee2e2', padding: '0.25rem 0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}>
-                             Видалити
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                          </td>
+                          <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e293b', fontSize: '0.875rem' }}>
+                             {((d.quantity || 0) * (d.pricePerUnit || 0)).toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            <button type="button" className="btn btn-ghost" onClick={() => removeRow(i)} style={{ color: '#ef4444', border: '1px solid #fee2e2', padding: '0.25rem 0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700 }}>
+                               Видалити
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -569,6 +633,7 @@ export default function DocumentEditPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', width: '300px' }}>
                   <div className="card" style={{ textAlign: 'right', padding: '1.5rem', background: '#1e293b', color: '#fff', border: 'none', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.1)' }}>
                      <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginBottom: '0.5rem', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}>{isWriteOff ? 'ЗАГАЛЬНА СУМА ЗБИТКІВ' : 'ЗАГАЛЬНА ВАРТІСТЬ'}</div>
+                     <div style={{ fontSize: '0.875rem', color: '#e2e8f0', marginBottom: '0.25rem', fontWeight: 600 }}>{totalQty.toLocaleString()} шт.</div>
                      <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#10b981' }}>
                         {grandTotal.toLocaleString('uk-UA', { minimumFractionDigits: 2 })} ₴
                      </div>
@@ -579,9 +644,9 @@ export default function DocumentEditPage() {
                     className="btn btn-primary" 
                     style={{ height: '48px', fontSize: '1rem', fontWeight: 700, background: '#1e293b', color: '#fff', border: 'none', borderRadius: '8px' }} 
                     onClick={handleSubmit} 
-                    disabled={createDoc.isPending}
+                    disabled={isSubmitDisabled}
                   >
-                    {createDoc.isPending ? <div className="spinner-sm"></div> : 'ЗБЕРЕГТИ ДОКУМЕНТ'}
+                    {createDoc.isPending ? 'Збереження...' : 'Створити документ'}
                   </button>
                 </div>
               </div>

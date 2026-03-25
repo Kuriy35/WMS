@@ -10,5 +10,7 @@ public class Batch
     public DateOnly? ExpiryDate { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
+    public decimal ReservedQuantity { get; set; } = 0;
+
     public ICollection<Stock> Stocks { get; set; } = [];
 }

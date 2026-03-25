@@ -71,7 +71,7 @@ export default function DocumentDetailPage() {
   if (!doc) return (
      <div className="card" style={{ padding: '6rem 4rem', textAlign: 'center', maxWidth: '600px', margin: '6rem auto', border: '1px solid #e2e8f0' }}>
         <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b', marginBottom: '1rem' }}>Документ не знайдено</h2>
-        <p style={{ color: '#64748b', fontSize: '1.125rem', lineHeight: 1.6 }}>Документ за номером <strong>#{docId}</strong> не знайдено в базі даних.</p>
+        <p style={{ color: '#64748b', fontSize: '1.125rem', lineHeight: 1.6 }}>Документ за номером <strong>#{docId}</strong> не знайдено в базі даних</p>
         <button className="btn btn-ghost" style={{ marginTop: '2.5rem', border: '1px solid #e2e8f0' }} onClick={() => navigate('/documents')}>
            Повернутися до списку
         </button>
@@ -83,7 +83,7 @@ export default function DocumentDetailPage() {
   const isWriteOff = doc.type.toLowerCase() === 'write_off';
   const isInbound = doc.type.toLowerCase() === 'inbound';
 
-  const hasShortage = !isInbound && doc.details?.some((item: any) => item.quantity > item.availableQty);
+  const hasOverfill = isInbound && doc.details?.some((item: any) => item.cellDstId && item.unitVolume && item.cellDstFreeCapacity && (item.quantity * item.unitVolume > item.cellDstFreeCapacity));
 
   let writeOffReasonBadge = null;
   if (isWriteOff && doc.notes) {
@@ -121,11 +121,6 @@ export default function DocumentDetailPage() {
                   <span className={`badge ${s.class}`} style={{ gap: '0.5rem', fontWeight: 800, fontSize: '0.75rem', padding: '0.5rem 1rem' }}>
                      {s.label?.toUpperCase() || 'UNKNOWN'}
                   </span>
-                   {isDraft && hasShortage && (
-                      <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fecaca', gap: '0.5rem', fontWeight: 800, fontSize: '0.75rem', padding: '0.5rem 1rem' }}>
-                        Очікує поповнення
-                      </span>
-                   )}
                   {writeOffReasonBadge}
                </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', color: '#64748b', fontSize: '0.9375rem', marginTop: '0.75rem' }}>
@@ -155,8 +150,8 @@ export default function DocumentDetailPage() {
               <button 
                 className="btn btn-primary" 
                 onClick={handleComplete} 
-                disabled={complete.isPending || hasShortage} 
-                style={{ padding: '0.75rem 1.5rem', opacity: hasShortage ? 0.6 : 1, cursor: hasShortage ? 'not-allowed' : 'pointer' }}
+                disabled={complete.isPending || hasOverfill} 
+                style={{ padding: '0.75rem 1.5rem', opacity: hasOverfill ? 0.6 : 1, cursor: hasOverfill ? 'not-allowed' : 'pointer' }}
               >
                 Завершити документ
               </button>
@@ -185,12 +180,17 @@ export default function DocumentDetailPage() {
                     <th>Назва товару</th>
                     <th>Партія</th>
                     <th>Логістичний потік</th>
-                    <th style={{ textAlign: 'right' }}>Об'єм</th>
+                    <th style={{ textAlign: 'right' }}>К-ть</th>
                     <th style={{ textAlign: 'right' }}>Вартість</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {doc.details?.map((item: any, idx: number) => (
+                  {doc.details?.map((item: any, idx: number) => {
+                    const reqVol = item.quantity * (item.unitVolume || 0);
+                    const isOverfilled = isInbound && item.cellDstId && item.unitVolume && item.cellDstFreeCapacity && (reqVol > item.cellDstFreeCapacity);
+                    const shortageVal = isOverfilled ? (reqVol - item.cellDstFreeCapacity!) : 0;
+                    
+                    return (
                     <tr key={idx}>
                       <td>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
@@ -211,7 +211,7 @@ export default function DocumentDetailPage() {
                                   <span style={{ color: '#64748b' }}>З</span>
                                   <span style={{ fontWeight: 700, color: '#1e293b' }}>{item.cellSrc || doc.warehouseSrc}</span>
                                   <span style={{ color: '#64748b' }}>до</span>
-                                  <span style={{ fontWeight: 700, color: '#1e293b' }}>{item.cellDst || doc.warehouseDst}</span>
+                                  <span style={{ fontWeight: 700, color: isOverfilled ? '#ef4444' : '#1e293b' }}>{item.cellDst || doc.warehouseDst}</span>
                                 </>
                               );
                             }
@@ -230,7 +230,7 @@ export default function DocumentDetailPage() {
                                   <span style={{ color: '#64748b' }}>Від</span>
                                   <span style={{ fontWeight: 700, color: '#1e293b' }}>{doc.counterparty || 'постачальника'}</span>
                                   <span style={{ color: '#64748b' }}>до</span>
-                                  <span style={{ fontWeight: 700, color: '#1e293b' }}>{item.cellDst || 'складу'}</span>
+                                  <span style={{ fontWeight: 700, color: isOverfilled ? '#ef4444' : '#1e293b' }}>{item.cellDst || 'складу'}</span>
                                 </>
                               );
                             }
@@ -245,36 +245,43 @@ export default function DocumentDetailPage() {
                               );
                             }
                             return (
-                               <span style={{ fontWeight: 700, color: '#1e293b' }}>{item.cellSrc || item.cellDst || doc.warehouseSrc || doc.warehouseDst}</span>
+                               <span style={{ fontWeight: 700, color: isOverfilled ? '#ef4444' : '#1e293b' }}>{item.cellSrc || item.cellDst || doc.warehouseSrc || doc.warehouseDst}</span>
                             );
                           })()}
                         </div>
                       </td>
-                       <td style={{ textAlign: 'right' }}>
-                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
-                            <span style={{ 
-                              fontWeight: 800, 
-                              fontSize: '1.125rem', 
-                              color: (!isInbound && isDraft && item.quantity > item.availableQty) ? '#ef4444' : '#1e293b' 
-                            }}>
-                              {(item.quantity ?? 0).toLocaleString()}
-                            </span>
-                            {!isInbound && isDraft && item.quantity > item.availableQty && (
-                              <div style={{ color: '#ef4444', fontSize: '0.65rem', fontWeight: 900, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                                Нестача: {(item.quantity - item.availableQty).toLocaleString()}
-                              </div>
-                            )}
-                         </div>
-                        <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '0.4rem', fontWeight: 700 }}> {mapUnit(item.unit)}</span>
+                      <td style={{ textAlign: 'right' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end' }}>
+                          <span style={{ 
+                            fontWeight: 800, 
+                            fontSize: '1.125rem', 
+                            color: isOverfilled ? '#ef4444' : '#1e293b' 
+                          }}>
+                            {(item.quantity ?? 0).toLocaleString()} <span style={{ fontSize: '0.75rem', color: '#64748b', marginLeft: '0.4rem', fontWeight: 700 }}> {mapUnit(item.unit)}</span>
+                          </span>
+                          {!isInbound && isDraft && (
+                            <div style={{ color: '#64748b', fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', marginTop: '0.2rem', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.05rem' }}>
+                              <div style={{ color: '#1e293b', fontWeight: 900 }}>Доступно: {item.availableQty} {mapUnit(item.unit)}</div>
+                              <div>В резерві: {item.reservedQty} {mapUnit(item.unit)}</div>
+                              <div style={{ fontSize: '0.6rem', color: '#94a3b8' }}>Фізично: {item.physicalQty} {mapUnit(item.unit)}</div>
+                            </div>
+                          )}
+                          {isOverfilled && isDraft && (
+                             <div style={{ color: '#ef4444', fontSize: '0.65rem', fontWeight: 900, textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: '0.2rem', marginTop: '0.2rem' }}>
+                               Нестача місця: {shortageVal.toFixed(2)} м³
+                             </div>
+                           )}
+                        </div>
                       </td>
                       <td style={{ textAlign: 'right' }}>
                           <div style={{ fontWeight: 800, color: '#10b981', fontSize: '1.0625rem' }}>
                              {(item.quantity * item.pricePerUnit).toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴
                           </div>
-                          <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.1rem' }}>{item.pricePerUnit.toFixed(2)} ₴ / од.</div>
+                          <div style={{ fontSize: '0.75rem', color: '#94a3b8', marginTop: '0.1rem' }}>{item.pricePerUnit.toFixed(2)} ₴ / од</div>
                       </td>
                     </tr>
-                  ))}
+                  );
+                })}
                 </tbody>
               </table>
             </div>
@@ -313,7 +320,7 @@ export default function DocumentDetailPage() {
 
                  <div style={{ display: 'flex', gap: '1.25rem', alignItems: 'center' }}>
                     <div>
-                       <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Відповідальний</div>
+                       <div style={{ fontSize: '0.75rem', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase' }}>Відповідальна особа</div>
                       <div style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{doc.createdBy}</div>
                    </div>
                 </div>

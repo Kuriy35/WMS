@@ -94,23 +94,23 @@ export default function WarehousesPage() {
       };
       if (editingWarehouse) {
         await updateWarehouse.mutateAsync({ id: editingWarehouse.id, data: payload });
-        toast.success('Дані складу оновлено.');
+        toast.success('Дані складу оновлено');
       } else {
         await createWarehouse.mutateAsync(payload);
-        toast.success('Склад створено.');
+        toast.success('Склад створено');
       }
       setIsModalOpen(false);
     } catch (err: any) {
-      toast.error(extractError(err, 'Помилка збереження.'));
+      toast.error(extractError(err, 'Помилка збереження'));
     }
   };
 
   const handleDelete = async (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
-    if (!confirm('Видалити цей склад? Це також видалить усі комірки цього складу.')) return;
+    if (!confirm('Видалити цей склад? Це також видалить усі комірки цього складу')) return;
     try {
       await deleteWarehouse.mutateAsync(id);
-      toast.success('Склад видалено.');
+      toast.success('Склад видалено');
     } catch (err: any) {
       toast.error(extractError(err, 'Не вдалося видалити склад.'));
     }
@@ -122,7 +122,7 @@ export default function WarehousesPage() {
         <div>
           <h1 className="page-title" style={{ color: '#1e293b' }}>Список складів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Управління <strong>{totalCount} складами</strong>.
+            Управління <strong>{totalCount} складами</strong>
           </p>
         </div>
         
@@ -168,7 +168,7 @@ export default function WarehousesPage() {
          <div style={{ flexShrink: 0, width: '200px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Керівник</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterManagerId} onChange={e => setFilterManagerId(e.target.value)}>
-               <option value="">Будь-який персонал</option>
+               <option value="">Будь-який</option>
                {storekeepers.map((s: any) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
             </select>
          </div>
@@ -264,7 +264,7 @@ export default function WarehousesPage() {
           </>
         ) : (
            <div className="card" style={{ padding: '8rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #e2e8f0', background: 'transparent' }}>
-            <p>Записів не знайдено.</p>
+            <p>Записів не знайдено</p>
             <button className="btn btn-primary" onClick={handleOpenCreate} style={{ marginTop: '2.5rem', padding: '0.75rem 2.5rem' }}>
               Додати склад
             </button>
@@ -278,7 +278,7 @@ export default function WarehousesPage() {
              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2.5rem' }}>
                <div>
                   <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>{editingWarehouse ? 'Редагувати склад' : 'Додати склад'}</h2>
-                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Налаштуйте параметри складу та відповідальність.</p>
+                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Налаштуйте параметри складу</p>
                </div>
                <button onClick={() => setIsModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8', fontWeight: 700 }}>Закрити</button>
             </div>
@@ -296,8 +296,8 @@ export default function WarehousesPage() {
                 </div>
                  <div>
                   <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Загальна місткість (м³)</label>
-                  <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} type="number" readOnly required value={form.totalCapacity} placeholder="Розраховується автоматично..." />
-                  <p style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.4rem' }}>Автоматично розраховується на основі доданих комірок.</p>
+                  <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0', backgroundColor: '#f8fafc' }} type="number" readOnly required value={form.totalCapacity} placeholder="Розрах. автоматично" />
+                  <p style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.4rem' }}>Автоматично розраховується на основі доданих комірок</p>
                 </div>
               </div>
 
@@ -309,7 +309,7 @@ export default function WarehousesPage() {
               <div>
                 <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Керівник</label>
                 <select className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.managerId} onChange={e => setForm(f => ({...f, managerId: e.target.value}))}>
-                  <option value="">Статус: Не призначено</option>
+                  <option value="">Не призначено</option>
                   {storekeepers.map((s: any) => <option key={s.id} value={s.id}>{s.fullName}</option>)}
                 </select>
               </div>

@@ -76,10 +76,13 @@ public class ProductService(AppDbContext db) : IProductService
             .OrderByDescending(b => b.CreatedAt)
             .ToListAsync();
 
-        return batches.Select(b => new BatchDto(
-            b.Id, b.ProductId, b.Product.Name, b.PurchasePrice,
-            b.ManufactureDate, b.ExpiryDate, b.CreatedAt,
-            b.Stocks.Sum(s => s.Quantity)));
+        return batches.Select(b => {
+             var physical = b.Stocks.Sum(s => s.Quantity);
+             return new BatchDto(
+                 b.Id, b.ProductId, b.Product.Name, b.PurchasePrice,
+                 b.ManufactureDate, b.ExpiryDate, b.CreatedAt, physical,
+                 b.ReservedQuantity, physical - b.ReservedQuantity, null, null, b.Product.Unit.ToString());
+        });
     }
 
     public async Task<ProductFullDetail> GetFullDetailAsync(int id)

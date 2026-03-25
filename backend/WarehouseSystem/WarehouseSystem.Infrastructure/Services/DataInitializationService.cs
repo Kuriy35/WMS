@@ -85,7 +85,7 @@ public static class InitProgress
             _currentStage = "Completed-Stage";
             _isRunning = false;
         }
-        Log("[Status]-Initialization-successful.");
+        Log("[РЈСЃРїС–С…]-Р†РЅС–С†С–Р°Р»С–Р·Р°С†С–СЏ-Р·Р°РІРµСЂС€РµРЅР°-СѓСЃРїС–С€РЅРѕ");
     }
 
     public static void Fail(string error)
@@ -95,7 +95,7 @@ public static class InitProgress
             _currentStage = "Failed-Stage";
             _isRunning = false;
         }
-        Log($"[Error]-Initialization-failed:-{error}");
+        Log($"[РџРѕРјРёР»РєР°]-Р†РЅС–С†С–Р°Р»С–Р·Р°С†С–СЏ-РїРµСЂРµСЂРІР°РЅР°:-{error}");
     }
 }
 
@@ -135,9 +135,9 @@ public partial class DataInitializationService : IDataInitializationService
             var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "product", "category", "storage_cell", "warehouse", "counterparty" };
             var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
             await _context.Database.ExecuteSqlRawAsync(truncateSql);
-            // Clear non-admin users
-            await _context.Database.ExecuteSqlRawAsync("DELETE FROM app_user WHERE username NOT IN ('admin')");
-            InitProgress.Log("[DataLoader]-Cleared-existing-data-using-TRUNCATE-CASCADE.");
+            // Clear non-admin users but keep current
+            await _context.Database.ExecuteSqlRawAsync($"DELETE FROM app_user WHERE id != {adminUserId}");
+            InitProgress.Log("[Завантажувач]-Базу-даних-очищено-(TRUNCATE-CASCADE)");
 
             InitProgress.SetStage("Fetching-API-Data");
             var (rawProducts, actualSource, apiError) = await FetchExternalProductsAsync(source);
@@ -181,70 +181,72 @@ public partial class DataInitializationService : IDataInitializationService
             // Step 1: Clear dynamic data (products/categories preserved from Phase 1)
             InitProgress.SetStage("Clearing-Dynamic-Data");
             await ClearDynamicDataAsync();
-            InitProgress.Log("[Status]-Cleaning-existing-demo-data...-done");
+            InitProgress.Log("[Статус]-Очищення-попередніх-демо-даних...-готово");
 
             // Step 2-3: Roles + Users
             InitProgress.SetStage("Generating-Users");
             usersAdded = await GenerateUsersAsync();
-            InitProgress.Log($"[Status]-Generating-users...-done-({usersAdded})");
+            InitProgress.Log($"[Статус]-Генерація-користувачів...-готово-({usersAdded})");
 
             var adminUser = await _context.Users.FirstOrDefaultAsync(u => u.Username == "admin");
             if (adminUser == null) throw new Exception("Admin user not found after GenerateUsersAsync!");
             int actualAdminId = adminUser.Id;
+            // IMPORTANT: Update Postgres session variable to match current admin ID for triggers
+            await _context.Database.ExecuteSqlRawAsync($"SET app.current_user_id = '{actualAdminId}'");
 
             // Step 4-5: Warehouses + Cells
             InitProgress.SetStage("Generating-Warehouses");
             var (w, c) = await GenerateWarehousesAndCellsAsync();
             warehousesAdded = w; cellsAdded = c;
-            InitProgress.Log($"[Status]-Generating-warehouses...-done-({w}-warehouses,-{c}-cells)");
+            InitProgress.Log($"[Статус]-Генерація-складів...-готово-({w}-складів,-{c}-комірок)");
 
             // Step 6: Counterparties (30 supplier, 20 customer)
             InitProgress.SetStage("Generating-Counterparties");
             cpAdded = await GenerateCounterpartiesAsync();
-            InitProgress.Log($"[Status]-Generating-counterparties...-done-({cpAdded})");
+            InitProgress.Log($"[Статус]-Генерація-контрагентів...-готово-({cpAdded})");
 
             // Step 7: Fetch products already loaded by Phase 1
             var allProducts = await _context.Products.ToListAsync();
-            if (allProducts.Count == 0) throw new Exception("No products found! Run load-initial-data first.");
-            InitProgress.Log($"[Status]-Found-{allProducts.Count}-products-from-Phase-1");
+            if (allProducts.Count == 0) throw new Exception("Товари не знайдено! Спочатку запустіть початкове завантаження.");
+            InitProgress.Log($"[Статус]-Знайдено-{allProducts.Count}-товарів-із-Фази-1");
 
             // Step 8: Assign products to suppliers (in-memory only)
             var suppliers = await _context.Counterparties.Where(cp => cp.Type == CounterpartyType.Supplier).OrderBy(cp => cp.Id).ToListAsync();
             var customers = await _context.Counterparties.Where(cp => cp.Type == CounterpartyType.Customer).OrderBy(cp => cp.Id).ToListAsync();
             var supplierProducts = AssignProductsToSuppliers(allProducts, suppliers);
-            InitProgress.Log($"[Status]-Assigned-products-to-{suppliers.Count}-suppliers");
+            InitProgress.Log($"[Статус]-Призначено-товари-для-{suppliers.Count}-постачальників");
 
             // Step 9-10: Generate inbound documents (creates batches + stock via trigger)
             InitProgress.SetStage("Generating-Inbound-Documents");
             var warehouses = await _context.Warehouses.ToListAsync();
             var allCells = await _context.StorageCells.ToListAsync();
             inboundDocs = await GenerateInboundDocumentsAsync(actualAdminId, suppliers, supplierProducts, warehouses, allCells, 40);
-            InitProgress.Log($"[Status]-Inbound-documents...-done-({inboundDocs})");
+            InitProgress.Log($"[Статус]-Прибуткові-накладні...-готово-({inboundDocs})");
 
             // Step 11: Outbound documents (check stock first)
             InitProgress.SetStage("Generating-Outbound-Documents");
             outboundDocs = await GenerateOutboundDocumentsAsync(actualAdminId, customers, warehouses, 25);
-            InitProgress.Log($"[Status]-Outbound-documents...-done-({outboundDocs})");
+            InitProgress.Log($"[Статус]-Видаткові-накладні...-готово-({outboundDocs})");
 
             // Step 12: Transfer documents
             InitProgress.SetStage("Generating-Transfer-Documents");
             transferDocs = await GenerateTransferDocumentsAsync(actualAdminId, warehouses, allCells, 8);
-            InitProgress.Log($"[Status]-Transfer-documents...-done-({transferDocs})");
+            InitProgress.Log($"[Статус]-Переміщення-товару...-готово-({transferDocs})");
 
             // Step 13: Write-off documents
             InitProgress.SetStage("Generating-WriteOff-Documents");
             writeOffDocs = await GenerateWriteOffDocumentsAsync(actualAdminId, warehouses, 5);
-            InitProgress.Log($"[Status]-Write-off-documents...-done-({writeOffDocs})");
+            InitProgress.Log($"[Статус]-Акти-списання...-готово-({writeOffDocs})");
 
             // Draft documents
             InitProgress.SetStage("Generating-Draft-Documents");
             draftDocs = await GenerateDraftDocumentsAsync(actualAdminId, suppliers, supplierProducts, warehouses, allCells, 5);
-            InitProgress.Log($"[Status]-Draft-documents...-done-({draftDocs})");
+            InitProgress.Log($"[Статус]-Чернетки-документів...-готово-({draftDocs})");
 
             // Step 14: Inventories
             InitProgress.SetStage("Generating-Inventories");
             inventoriesAdded = await GenerateInventoriesAsync(actualAdminId);
-            InitProgress.Log($"[Status]-Inventories...-done-({inventoriesAdded})");
+            InitProgress.Log($"[Статус]-Інвентаризації...-готово-({inventoriesAdded})");
 
             InitProgress.Complete();
 
@@ -287,7 +289,7 @@ public partial class DataInitializationService : IDataInitializationService
             // Clear non-admin users
             await _context.Database.ExecuteSqlRawAsync("DELETE FROM app_user WHERE username NOT IN ('admin')");
 
-            InitProgress.Log("[Status]-Database-cleared-successfully-(users-and-roles-preserved).");
+            InitProgress.Log("[Статус]-Базу-даних-успішно-очищено-(крім-адміністраторів)");
             InitProgress.Complete();
 
             return new { success = true, message = "Database cleared (Roles and Users kept)" };
@@ -312,22 +314,15 @@ public partial class DataInitializationService : IDataInitializationService
 
     private async Task<(List<ExternalProduct> Products, string FinalSource, string? ApiError)> FetchExternalProductsAsync(string? source)
     {
-        var assemblyDiag = typeof(DataInitializationService).Assembly;
-        var allResources = assemblyDiag.GetManifestResourceNames();
-        InitProgress.Log("[DIAG]-All-embedded-resources:");
-        foreach (var r in allResources)
-            InitProgress.Log($"---{r}");
-
-        InitProgress.Log($"[DataLoader]-Source:-{source}");
         var products = new List<ExternalProduct>();
         string finalSource = "USDA API";
         string? apiError = null;
 
         if (source == "fallback")
         {
-            InitProgress.Log($"[DataLoader]-Loading-embedded-fallback.csv...");
+            InitProgress.Log("[Завантажувач]-Завантаження-вбудованого-файлу-fallback.csv");
             products = LoadFallbackCsv();
-            finalSource = "Local Fallback CSV";
+            finalSource = "Локальний-CSV-файл";
         }
         else
         {
@@ -340,7 +335,6 @@ public partial class DataInitializationService : IDataInitializationService
                 bool lenientMode = false;
 
                 string apiKey = _config["USDA_API_KEY"] ?? "DEMO_KEY";
-                InitProgress.Log($"[Initialization]-USDA-API-Key:-{(apiKey == "DEMO_KEY" ? "Fallback-Default" : "Custom-Provided")}");
 
                 var sw = Stopwatch.StartNew();
                 var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -364,7 +358,6 @@ public partial class DataInitializationService : IDataInitializationService
 
                         var encodedKw = Uri.EscapeDataString(kw);
                         var url = $"https://api.nal.usda.gov/fdc/v1/foods/search?api_key={apiKey}&query={encodedKw}&dataType=Branded&pageSize=200&pageNumber={page}&fields=description,gtinUpc,brandedFoodCategory,packageWeight";
-                        InitProgress.Log($"[API]-Keyword-Rotation:-{kw}-Page:-{page} ({products.Count}/{globalTarget})");
 
                         System.Threading.Interlocked.Increment(ref _requestCount);
 
@@ -375,7 +368,7 @@ public partial class DataInitializationService : IDataInitializationService
                             response = await client.GetAsync(url);
                             if (response.StatusCode == (System.Net.HttpStatusCode)429)
                             {
-                                InitProgress.Log($"[RATE-LIMIT]-Hit-429-Too-Many-Requests.-Backing-off-for-{2000 * (retryCount + 1)}ms...");
+                                InitProgress.Log($"[Р Р•Р™Рў-Р›Р†РњР†Рў]-РџРѕРјРёР»РєР°-429-(Р·Р°Р±Р°РіР°С‚Рѕ-Р·Р°РїРёС‚С–РІ).-РћС‡С–РєСѓРІР°РЅРЅСЏ-{2000 * (retryCount + 1)}-РјСЃ...");
                                 await Task.Delay(2000 * (retryCount + 1));
                                 retryCount++;
                                 continue;
@@ -385,7 +378,6 @@ public partial class DataInitializationService : IDataInitializationService
 
                         if (response == null || !response.IsSuccessStatusCode)
                         {
-                            InitProgress.Log($"[DEBUG]-Page-Empty-Reason:-HTTP-{(int)(response?.StatusCode ?? 0)}-for-{kw}.");
                             break;
                         }
 
@@ -396,9 +388,10 @@ public partial class DataInitializationService : IDataInitializationService
 
                         if (foods.Count == 0)
                         {
-                            InitProgress.Log($"[DEBUG]-Page-Empty-Reason:-No-items-returned-for-keyword-{kw}-page-{page}.");
                             break;
                         }
+
+                        int pageItemsCount = 0;
 
                         foreach (var f in foods)
                         {
@@ -443,16 +436,12 @@ public partial class DataInitializationService : IDataInitializationService
                             });
                             apiFetchedCount++;
                             kwCount++;
-
-                            if (products.Count % 100 == 0)
-                            {
-                                InitProgress.Log($"[CAPACITY]-Progress:-{products.Count}/{globalTarget}-items-mapped.");
-                            }
+                            pageItemsCount++;
                         }
+                        InitProgress.Log($"[API]-Р-Р°РїРёС‚-СЃС‚РѕСЂС–РЅРєРё:-{page}.-РћС‚СЂРёРјР°РЅРѕ-С‚РѕРІР°СЂС–РІ:-{pageItemsCount}");
 
                         if (kwCount >= perKeywordCap)
                         {
-                            InitProgress.Log($"[DIVERSITY]-Category-cap-reached-for-{kw}.-Moving-next...");
                             break;
                         }
                     }
@@ -461,7 +450,6 @@ public partial class DataInitializationService : IDataInitializationService
                 // Emergency Fetch if still < globalTarget
                 if (products.Count < globalTarget)
                 {
-                    InitProgress.Log($"[CAPACITY]-Keyword-rotation-incomplete-({products.Count}/{globalTarget}).-Initiating-emergency-fetch.");
                     lenientMode = true;
 
                     var emergencyKeywords = new[] { "Food", "General", "Milk", "Drink", "Bakery", "Grocery" };
@@ -499,23 +487,15 @@ public partial class DataInitializationService : IDataInitializationService
                     }
                 }
                 sw.Stop();
-                InitProgress.Log($"[API]-Fetch-and-parsing-completed-in-{sw.ElapsedMilliseconds}ms.");
-                InitProgress.Log($"[DataLoader]-API-Success:-{apiFetchedCount}-items-mapped.");
+                InitProgress.Log($"[Р-Р°РІР°РЅС‚Р°Р¶СѓРІР°С‡]-РЈСЃРїС–С€РЅРѕ-РѕС‚СЂРёРјР°РЅРѕ-{apiFetchedCount}-С‚РѕРІР°СЂС–РІ-С‡РµСЂРµР·-API");
 
-                if (products.Count >= globalTarget)
-                {
-                    InitProgress.Log($"[CAPACITY]-Rotation-complete.-Final-count:-{products.Count}-unique-premium-items.");
-                }
-                else
-                {
-                    InitProgress.Log($"[API]-Current-yield:-{products.Count}-items.-Target:-{globalTarget}.");
-                }
+                if (products.Count >= globalTarget) { }
 
                 if (apiError != null)
                 {
-                    InitProgress.Log($"[CAPACITY-WARNING]-API-yielded-{products.Count}-items.-Falling-back-to-extended-validation.");
+                    InitProgress.Log($"[РЈР’РђР“Рђ]-API-РїРѕРІРµСЂРЅСѓР»Рѕ-{products.Count}-С‚РѕРІР°СЂС–РІ.-Р’РёРєРѕСЂРёСЃС‚Р°РЅРЅСЏ-fallback-РґР°РЅРёС…...");
                     products = LoadFallbackCsv();
-                    finalSource = "Local Fallback CSV (Extended)";
+                    finalSource = "Р›РѕРєР°Р»СЊРЅРёР№-fallback-CSV";
                 }
             }
             catch (HttpRequestException httpEx)
@@ -568,7 +548,7 @@ public partial class DataInitializationService : IDataInitializationService
 
         if (products.Count >= 1000)
         {
-            InitProgress.Log($"[CAPACITY]-Target-reached:-1000-premium-items-sanitized-and-mapped.");
+            InitProgress.Log("[Р-Р°РІР°РЅС‚Р°Р¶СѓРІР°С‡]-Р¦С–Р»СЊРѕРІСѓ-РєС–Р»СЊРєС–СЃС‚СЊ-РІ-1000-С‚РѕРІР°СЂС–РІ-РґРѕСЃСЏРіРЅСѓС‚Рѕ");
         }
 
         if (products.Count < threshold)
@@ -588,7 +568,7 @@ public partial class DataInitializationService : IDataInitializationService
             cleanProducts.Add(p);
         }
 
-        InitProgress.Log($"[DataLoader]-Final-cleanup-passed-{cleanProducts.Count}-products.-Rejected-additional-{finalFilterRejectCount}.");
+        InitProgress.Log($"[Завантажувач]-Остаточна-перевірка-завершена.-Підготовлено-{cleanProducts.Count}-товарів");
 
         var result = cleanProducts.GroupBy(p => p.Name).Select(g => g.First()).Take(1000).ToList();
         return (result, finalSource, apiError);
@@ -607,18 +587,13 @@ public partial class DataInitializationService : IDataInitializationService
 
             if (string.IsNullOrEmpty(resourceName))
             {
-                InitProgress.Log("[DataLoader]-FALLBACK-NOT-FOUND-IN-EMBEDDED-RESOURCES.");
-                InitProgress.Log("[DataLoader]-Available-resources:");
-                foreach (var rn in resourceNames) InitProgress.Log($"---{rn}");
+                InitProgress.Log("[DataLoader]-РџРћРњРР›РљРђ:-Р¤Р°Р№Р»-fallback.csv-РЅРµ-Р·РЅР°Р№РґРµРЅРѕ.");
                 return products;
             }
-
-            InitProgress.Log($"[DataLoader]-Found-embedded-resource:-{resourceName}");
 
             using var stream = assembly.GetManifestResourceStream(resourceName);
             if (stream == null)
             {
-                InitProgress.Log($"[DataLoader]-FAILED-to-open-stream-for-{resourceName}");
                 return products;
             }
 
@@ -994,7 +969,7 @@ public partial class DataInitializationService : IDataInitializationService
         int wCount = 0;
         int cCount = 0;
 
-        var locs = new[] { "Lviv Main", "Lviv Secondary", "Kyiv Central", "Kyiv East", "Odesa Port" };
+        var locs = new[] { "Головний Склад Львів", "Другий Склад Львів", "Київський Центральний", "Східний Київ", "Порт Одеса" };
         var zones = new[] { "A", "B", "C" };
 
         var storekeepers = await _context.Users.Include(u => u.Role).Where(u => u.Role.Name == "storekeeper").ToListAsync();
@@ -1052,14 +1027,14 @@ public partial class DataInitializationService : IDataInitializationService
 
         var usersToCreate = new List<User>
         {
-            new User { Username = "admin", PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123"), FullName = "Admin User", Email = "admin@example.ua", RoleId = roleMap["admin"] },
-            new User { Username = "admin2", PasswordHash = BCrypt.Net.BCrypt.HashPassword("admin123"), FullName = "Super Admin", Email = "admin2@example.ua", RoleId = roleMap["admin"] },
-            new User { Username = "acc1", PasswordHash = BCrypt.Net.BCrypt.HashPassword("acc123"), FullName = "Accountant 1", Email = "acc1@example.ua", RoleId = roleMap["accountant"] },
-            new User { Username = "acc2", PasswordHash = BCrypt.Net.BCrypt.HashPassword("acc123"), FullName = "Accountant 2", Email = "acc2@example.ua", RoleId = roleMap["accountant"] },
-            new User { Username = "acc3", PasswordHash = BCrypt.Net.BCrypt.HashPassword("acc123"), FullName = "Accountant 3", Email = "acc3@example.ua", RoleId = roleMap["accountant"] },
-            new User { Username = "store1", PasswordHash = BCrypt.Net.BCrypt.HashPassword("store123"), FullName = "Storekeeper 1", Email = "store1@example.ua", RoleId = roleMap["storekeeper"] },
-            new User { Username = "store2", PasswordHash = BCrypt.Net.BCrypt.HashPassword("store123"), FullName = "Storekeeper 2", Email = "store2@example.ua", RoleId = roleMap["storekeeper"] },
-            new User { Username = "store3", PasswordHash = BCrypt.Net.BCrypt.HashPassword("store123"), FullName = "Storekeeper 3", Email = "store3@example.ua", RoleId = roleMap["storekeeper"] }
+            new User { Username = "admin", Password = "admin123", FullName = "Олександр Адмін", Email = "admin@example.ua", RoleId = roleMap["admin"] },
+            new User { Username = "admin2", Password = "admin123", FullName = "Вікторія Головна", Email = "admin2@example.ua", RoleId = roleMap["admin"] },
+            new User { Username = "acc1", Password = "acc123", FullName = "Олена Бухгалтер", Email = "acc1@example.ua", RoleId = roleMap["accountant"] },
+            new User { Username = "acc2", Password = "acc123", FullName = "Михайло Рахуба", Email = "acc2@example.ua", RoleId = roleMap["accountant"] },
+            new User { Username = "acc3", Password = "acc123", FullName = "Наталія Облік", Email = "acc3@example.ua", RoleId = roleMap["accountant"] },
+            new User { Username = "store1", Password = "store123", FullName = "Андрій Склад", Email = "store1@example.ua", RoleId = roleMap["storekeeper"] },
+            new User { Username = "store2", Password = "store123", FullName = "Іван Комір", Email = "store2@example.ua", RoleId = roleMap["storekeeper"] },
+            new User { Username = "store3", Password = "store123", FullName = "Сергій Завсклад", Email = "store3@example.ua", RoleId = roleMap["storekeeper"] }
         };
 
         var existingUsernames = await _context.Users.Select(u => u.Username).ToListAsync();
@@ -1075,7 +1050,7 @@ public partial class DataInitializationService : IDataInitializationService
             else
             {
                 // Reset existing users to demo defaults
-                existing.PasswordHash = u.PasswordHash;
+                existing.Password = u.Password;
                 existing.FullName = u.FullName;
                 existing.Email = u.Email;
                 existing.RoleId = u.RoleId;
@@ -1087,14 +1062,14 @@ public partial class DataInitializationService : IDataInitializationService
         return added;
     }
 
-    // ═══════════════════════════════════════════════════════════════════════
+    // в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
     // CONSISTENT DATA GENERATION METHODS (Phase 2)
     // All methods reference only entities that exist in the database.
-    // ═══════════════════════════════════════════════════════════════════════
+    // в•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђв•ђ
 
     /// <summary>
     /// Rule 1: Assign products to suppliers via round-robin (seed=42 for reproducibility).
-    /// In-memory only — no schema change.
+    /// In-memory only вЂ” no schema change.
     /// </summary>
     private Dictionary<int, List<Product>> AssignProductsToSuppliers(List<Product> products, List<Counterparty> suppliers)
     {
@@ -1216,7 +1191,7 @@ public partial class DataInitializationService : IDataInitializationService
     }
 
     /// <summary>
-    /// Rule 5: Outbound documents — check stock before each document.
+    /// Rule 5: Outbound documents вЂ” check stock before each document.
     /// </summary>
     private async Task<int> GenerateOutboundDocumentsAsync(
         int adminUserId, List<Counterparty> customers,
@@ -1291,7 +1266,7 @@ public partial class DataInitializationService : IDataInitializationService
     }
 
     /// <summary>
-    /// Rule 6: Transfer documents — warehouse_src != warehouse_dst, cells match warehouses.
+    /// Rule 6: Transfer documents вЂ” warehouse_src != warehouse_dst, cells match warehouses.
     /// </summary>
     private async Task<int> GenerateTransferDocumentsAsync(
         int adminUserId, List<Warehouse> warehouses,
@@ -1530,7 +1505,7 @@ public partial class DataInitializationService : IDataInitializationService
     }
 
     /// <summary>
-    /// Rule 8: Inventories — completed ones have realistic discrepancies (±5-15% on 20% of lines),
+    /// Rule 8: Inventories вЂ” completed ones have realistic discrepancies (В±5-15% on 20% of lines),
     /// in_progress ones have actual_qty = 0.
     /// </summary>
     private async Task<int> GenerateInventoriesAsync(int adminUserId)
@@ -1567,7 +1542,7 @@ public partial class DataInitializationService : IDataInitializationService
                 int r = _rnd.Next(100);
                 if (r < 20) // 20% of lines have discrepancies
                 {
-                    // ±5-15% discrepancy
+                    // В±5-15% discrepancy
                     decimal discPct = (decimal)(_rnd.NextDouble() * 0.10 + 0.05); // 5% to 15%
                     if (_rnd.Next(2) == 0)
                         actualQty = Math.Max(0, s.Quantity - Math.Round(s.Quantity * discPct, 3));
@@ -1682,7 +1657,8 @@ public partial class DataInitializationService : IDataInitializationService
         async Task<object> RunQuery(string q)
         {
             cmd.CommandText = q;
-            var json = (string)(await cmd.ExecuteScalarAsync());
+            var result = await cmd.ExecuteScalarAsync();
+            var json = result as string ?? "[]";
             return System.Text.Json.JsonDocument.Parse(json);
         }
 
@@ -1698,3 +1674,4 @@ public partial class DataInitializationService : IDataInitializationService
     [GeneratedRegex(@"^\d+[\s/]")]
     private static partial Regex MyRegex();
 }
+

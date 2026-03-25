@@ -41,7 +41,7 @@ export interface InboundDetailRequest { productId: number; purchasePrice: number
 
 // Inventory
 export interface InventorySummary { id: number; warehouseName: string; dateStarted: string; dateCompleted: string | null; status: string; createdBy: string; }
-export interface InventoryDetailResponse { id: number; warehouseId: number; warehouseName: string; dateStarted: string; dateCompleted: string | null; status: string; createdBy: string; notes: string | null; }
+export interface InventoryDetailResponse { id: number; warehouseId: number; warehouseName: string; dateStarted: string; dateCompleted: string | null; status: string; createdBy: string; notes: string | null; totalLinesCount: number; checkedLinesCount: number; discrepancyCount: number; }
 export interface InventoryLineDto { id: number; batchId: number; productName: string; sku: string; cellId: number; cellName: string; expectedQty: number; actualQty: number | null; discrepancy: number | null; }
 export interface StartInventoryRequest { warehouseId: number; notes: string | null; cellIds: number[] | null; categoryIds: number[] | null; productIds: number[] | null; }
 
@@ -55,9 +55,9 @@ export interface ExpiredBatchDto { batchId: number; productName: string; sku: st
 
 // Dashboard
 export interface DashboardSummary { 
-  totalWarehouses: number; 
-  totalProducts: number; 
-  totalDraftDocuments: number; 
+  warehouseCount: number; 
+  productCount: number; 
+  totalDocsCount: number; 
   lowStockCount: number; 
   expiringCount: number; 
   expiredCount: number; 

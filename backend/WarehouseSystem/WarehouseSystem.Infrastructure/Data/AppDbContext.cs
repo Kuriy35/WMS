@@ -26,12 +26,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         base.OnModelCreating(modelBuilder);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
-        // ── Global query filters (soft delete) ───────────────────────────────
-        modelBuilder.Entity<User>().HasQueryFilter(u => !u.IsDeleted);
-        modelBuilder.Entity<Product>().HasQueryFilter(p => !p.IsDeleted);
-        modelBuilder.Entity<Counterparty>().HasQueryFilter(c => !c.IsDeleted);
-        modelBuilder.Entity<Warehouse>().HasQueryFilter(w => !w.IsDeleted);
-
         // ── Table name mapping ─────────────────────────────────────────────────
         // Renamed from "user" (PostgreSQL reserved word) to app_user
         modelBuilder.Entity<User>().ToTable("app_user", "public");
@@ -112,6 +106,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<Batch>().Property(b => b.ManufactureDate).HasColumnName("manufacture_date");
         modelBuilder.Entity<Batch>().Property(b => b.ExpiryDate).HasColumnName("expiry_date");
         modelBuilder.Entity<Batch>().Property(b => b.CreatedAt).HasColumnName("created_at");
+        modelBuilder.Entity<Batch>().Property(b => b.ReservedQuantity).HasColumnName("reserved_quantity");
 
         // Document
         modelBuilder.Entity<Document>().Property(d => d.DateCreated).HasColumnName("date_created");
@@ -157,7 +152,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         modelBuilder.Entity<RefreshToken>().Property(r => r.CreatedAt).HasColumnName("created_at");
 
         // User
-        modelBuilder.Entity<User>().Property(u => u.PasswordHash).HasColumnName("password_hash");
+        modelBuilder.Entity<User>().Property(u => u.Password).HasColumnName("password");
         modelBuilder.Entity<User>().Property(u => u.FullName).HasColumnName("full_name");
         modelBuilder.Entity<User>().Property(u => u.RoleId).HasColumnName("role_id");
         modelBuilder.Entity<User>().Property(u => u.IsDeleted).HasColumnName("is_deleted");

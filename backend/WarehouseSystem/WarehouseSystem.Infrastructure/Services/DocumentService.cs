@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
@@ -24,8 +25,12 @@ public class DocumentService(AppDbContext db) : IDocumentService
             .Include(d => d.User)
             .AsQueryable();
 
-        if (!string.IsNullOrEmpty(filter.Type) && Enum.TryParse<DocumentType>(filter.Type, true, out var parsedType))
-            q = q.Where(d => d.Type == parsedType);
+        if (!string.IsNullOrEmpty(filter.Type))
+        {
+            var filterType = filter.Type.ToLower().Replace("_", "");
+            if (Enum.TryParse<DocumentType>(filterType, true, out var parsedType))
+                q = q.Where(d => d.Type == parsedType);
+        }
         if (!string.IsNullOrEmpty(filter.Status) && Enum.TryParse<DocumentStatus>(filter.Status, true, out var parsedStatus))
             q = q.Where(d => d.Status == parsedStatus);
         if (filter.WarehouseId.HasValue)
@@ -62,20 +67,17 @@ public class DocumentService(AppDbContext db) : IDocumentService
                 d.Type,
                 d.Status,
                 d.DateCreated,
-                d.ClosedAt,
                 Src = d.WarehouseSrc != null ? d.WarehouseSrc.Name : null,
                 Dst = d.WarehouseDst != null ? d.WarehouseDst.Name : null,
-                Cp = d.Counterparty != null ? d.Counterparty.Name : null,
+                Counterparty = d.Counterparty != null ? d.Counterparty.Name : null,
                 User = d.User.FullName,
-                HasShortage = d.Status == DocumentStatus.Draft && d.Details.Any(dd =>
-                    dd.CellSrcId != null &&
-                    db.Stocks.Where(s => s.BatchId == dd.BatchId && s.CellId == dd.CellSrcId).Sum(s => s.Quantity) < dd.Quantity)
+                TotalAmount = d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit)
             })
             .ToListAsync();
 
         var summaries = items.Select(d => new DocumentSummary(
                 d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(),
-                d.DateCreated, d.ClosedAt, d.Src, d.Dst, d.Cp, d.User, d.HasShortage))
+                d.DateCreated, d.Src, d.Dst, d.Counterparty, d.User, d.TotalAmount))
             .ToList();
 
         return new PagedResponse<DocumentSummary>(summaries, total, page, pageSize);
@@ -100,20 +102,36 @@ public class DocumentService(AppDbContext db) : IDocumentService
         var detailsDtoList = new List<DocumentDetailDto>();
         foreach (var dd in d.Details)
         {
-            decimal available = 0;
+            decimal physical = 0, reserved = 0, available = 0;
+            decimal dstFreeCapacity = 0;
+
             if (dd.CellSrcId.HasValue && d.Status == DocumentStatus.Draft)
             {
-                available = await db.Stocks
+                physical = await db.Stocks
                     .AsNoTracking()
                     .Where(s => s.BatchId == dd.BatchId && s.CellId == dd.CellSrcId.Value)
                     .Select(s => s.Quantity)
                     .FirstOrDefaultAsync();
+
+                // Database-level atomic reservation field
+                reserved = await db.Batches.Where(b => b.Id == dd.BatchId).Select(b => b.ReservedQuantity).FirstOrDefaultAsync();
+                
+                available = physical - reserved;
+            }
+
+            if (dd.CellDstId.HasValue && d.Status == DocumentStatus.Draft)
+            {
+                var load = await db.Stocks
+                    .AsNoTracking()
+                    .Where(s => s.CellId == dd.CellDstId.Value)
+                    .SumAsync(s => (decimal?)s.Quantity * s.Batch.Product.UnitVolume) ?? 0;
+                dstFreeCapacity = dd.CellDst!.MaxCapacity - load;
             }
 
             detailsDtoList.Add(new DocumentDetailDto(
                 dd.Id, dd.BatchId, dd.Batch.Product.Name, dd.Batch.Product.Sku, dd.Batch.Product.Unit.ToString(),
                 dd.CellSrcId, dd.CellSrc?.Name, dd.CellDstId, dd.CellDst?.Name,
-                dd.Quantity, dd.PricePerUnit, available));
+                dd.Quantity, dd.PricePerUnit, physical, reserved, available, dd.Batch.Product.UnitVolume, dstFreeCapacity));
         }
 
         var totalAmount = d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit);
@@ -201,9 +219,17 @@ public class DocumentService(AppDbContext db) : IDocumentService
             }
         }
 
-        // ── NON-INBOUND: delegate to stored proc ──────────────────────────────
         if (!request.Details.Any())
-            throw new InvalidOperationException("Document must contain at least one detail line.");
+            throw new InvalidOperationException("Документ повинен містити хоча б один рядок специфікації");
+
+        foreach (var det in request.Details)
+        {
+            if (det.BatchId <= 0)
+                throw new InvalidOperationException("Невірно вибрана партія товару (ID 0) - Оберіть серійний номер або партію");
+            if (det.Quantity <= 0)
+                throw new InvalidOperationException("Кількість товару в рядку повинна бути більшою за 0");
+                
+        }
 
         var detailsJson = JsonSerializer.Serialize(request.Details.Select(x => new
         {
@@ -232,8 +258,17 @@ public class DocumentService(AppDbContext db) : IDocumentService
         var p6 = new NpgsqlParameter("p6", NpgsqlDbType.Jsonb) { Value = detailsJson };
         cmd.Parameters.Add(p6);
 
-        var scalarResult = await cmd.ExecuteScalarAsync();
-        return Convert.ToInt32(scalarResult);
+        try
+        {
+            var scalarResult = await cmd.ExecuteScalarAsync();
+            return Convert.ToInt32(scalarResult);
+        }
+        catch (NpgsqlException ex) when (ex.Message?.Contains("Batch") == true && ex.Message.Contains("does not exist"))
+        {
+            var match = Regex.Match(ex.Message, @"Batch (\d+) does not exist");
+            if (match.Success) throw new InvalidOperationException($"Партія {match.Groups[1].Value} не існує");
+            throw;
+        }
     }
 
     public async Task UpdateAsync(int id, UpdateDocumentRequest request, int currentUserId)
@@ -250,7 +285,13 @@ public class DocumentService(AppDbContext db) : IDocumentService
     {
         // Validate the document has at least one detail line before completing
         var doc = await db.Documents
+            .IgnoreQueryFilters()
             .Include(d => d.Details)
+                .ThenInclude(dd => dd.Batch).ThenInclude(b => b.Product)
+            .Include(d => d.Details)
+                .ThenInclude(dd => dd.CellSrc)
+            .Include(d => d.Details)
+                .ThenInclude(dd => dd.CellDst)
             .FirstOrDefaultAsync(d => d.Id == id)
             ?? throw new KeyNotFoundException($"Document {id} not found.");
 
@@ -262,6 +303,30 @@ public class DocumentService(AppDbContext db) : IDocumentService
 
         // Type-specific pre-completion validation
         ValidateForCompletion(doc);
+
+        // Volume check for Inbound/Transfer
+        if (doc.Type == DocumentType.Inbound || doc.Type == DocumentType.Transfer)
+        {
+            var dstCellIds = doc.Details.Where(d => d.CellDstId.HasValue).Select(d => d.CellDstId!.Value).Distinct().ToList();
+            foreach (var cellId in dstCellIds)
+            {
+                var cell = await db.StorageCells.FindAsync(cellId);
+                if (cell == null) continue;
+
+                var load = await db.Stocks
+                    .Where(s => s.CellId == cellId)
+                    .SumAsync(s => (decimal?)s.Quantity * s.Batch.Product.UnitVolume) ?? 0;
+                
+                var requiredForThisDoc = doc.Details
+                    .Where(d => d.CellDstId == cellId)
+                    .Sum(d => d.Quantity * (d.Batch?.Product?.UnitVolume ?? 0));
+                
+                if (load + requiredForThisDoc > cell.MaxCapacity)
+                {
+                    throw new InvalidOperationException($"Прихід: недостатньо вільного місця в комірці #{cellId} (потрібно: {requiredForThisDoc:F2}, доступно: {cell.MaxCapacity - load:F2})");
+                }
+            }
+        }
 
         // Stock shortage check before completion to avoid trigger exceptions where possible
         if (doc.Type != DocumentType.Inbound)
@@ -310,6 +375,7 @@ public class DocumentService(AppDbContext db) : IDocumentService
     public async Task<int> AddDetailAsync(int docId, CreateDocumentDetailRequest request, int currentUserId)
     {
         await GetDraftOrThrowAsync(docId);
+        
         var detail = new DocumentDetailEntity
         {
             DocumentId = docId,
@@ -328,7 +394,8 @@ public class DocumentService(AppDbContext db) : IDocumentService
     {
         await GetDraftOrThrowAsync(docId);
         var detail = await db.DocumentDetails.FirstOrDefaultAsync(dd => dd.Id == detailId && dd.DocumentId == docId)
-            ?? throw new KeyNotFoundException($"Detail {detailId} not found.");
+            ?? throw new KeyNotFoundException($"Line {detailId} not found in document {docId}.");
+            
         detail.CellSrcId = request.CellSrcId;
         detail.CellDstId = request.CellDstId;
         detail.Quantity = request.Quantity;
@@ -353,48 +420,48 @@ public class DocumentService(AppDbContext db) : IDocumentService
         {
             case DocumentType.Inbound:
                 if (!doc.WarehouseDstId.HasValue)
-                    throw new InvalidOperationException("Inbound document requires a destination warehouse.");
+                    throw new InvalidOperationException("Прихідний документ потребує вибору складу-отримувача");
                 if (doc.Details.Any(d => !d.CellDstId.HasValue))
-                    throw new InvalidOperationException("One or more lines in the Inbound document are missing a destination cell.");
+                    throw new InvalidOperationException("Один або декілька рядків у прихідному документі не мають вказаної комірки призначення");
                 break;
 
             case DocumentType.Outbound:
                 if (!doc.WarehouseSrcId.HasValue)
-                    throw new InvalidOperationException("Outbound document requires a source warehouse.");
+                    throw new InvalidOperationException("Документ відвантаження потребує вибору складу-відправника");
                 if (doc.Details.Any(d => !d.CellSrcId.HasValue))
-                    throw new InvalidOperationException("One or more lines in the Outbound document are missing a source cell.");
+                    throw new InvalidOperationException("Один або декілька рядків у документі відвантаження не мають вказаної комірки відправлення");
                 break;
 
             case DocumentType.Transfer:
                 if (!doc.WarehouseSrcId.HasValue || !doc.WarehouseDstId.HasValue)
-                    throw new InvalidOperationException("Transfer document requires both source and destination warehouses.");
+                    throw new InvalidOperationException("Документ переміщення потребує вибору обох складів (відправника та отримувача)");
                 if (doc.Details.Any(d => !d.CellSrcId.HasValue || !d.CellDstId.HasValue))
-                    throw new InvalidOperationException("One or more lines in the Transfer document are missing source or destination cells.");
+                    throw new InvalidOperationException("Один або декілька рядків у документі переміщення не мають вказаної комірки");
 
                 if (doc.WarehouseSrcId == doc.WarehouseDstId)
                 {
                     if (doc.Details.Any(d => d.CellSrcId == d.CellDstId))
-                        throw new InvalidOperationException("For internal transfers within the same warehouse, source and destination cells must be different.");
+                        throw new InvalidOperationException("Для внутрішніх переміщень у межах одного складу комірки відправлення та призначення повинні бути різними");
                 }
                 break;
 
             case DocumentType.WriteOff:
                 if (!doc.WarehouseSrcId.HasValue)
-                    throw new InvalidOperationException("Write-off document requires a source warehouse.");
+                    throw new InvalidOperationException("Документ списання потребує вибору складу");
                 if (doc.WarehouseDstId.HasValue)
-                    throw new InvalidOperationException("Write-off document cannot have a destination warehouse.");
+                    throw new InvalidOperationException("Документ списання не може мати складу-отримувача");
                 if (doc.CounterpartyId.HasValue)
-                    throw new InvalidOperationException("Write-off document cannot have a counterparty.");
+                    throw new InvalidOperationException("Документ списання не може мати контрагента");
 
                 if (string.IsNullOrWhiteSpace(doc.Notes))
-                    throw new InvalidOperationException("Write-off document requires a reason in the Notes field.");
+                    throw new InvalidOperationException("Документ списання потребує вказання причини у полі 'Примітки'");
 
                 var validPrefixes = new[] { "EXP:", "DMG:", "INV:", "DEF:" };
                 if (!validPrefixes.Any(p => doc.Notes.StartsWith(p)))
-                    throw new InvalidOperationException("Write-off reason code in Notes is invalid or missing.");
+                    throw new InvalidOperationException("Код причини списання у примітках недійсний або відсутній (EXP|DMG|INV|DEF)");
 
                 if (doc.Details.Any(d => !d.CellSrcId.HasValue))
-                    throw new InvalidOperationException("One or more lines in the Write-off document are missing a source cell.");
+                    throw new InvalidOperationException("Один або декілька рядків у документі списання не мають вказаної комірки");
                 break;
         }
     }
@@ -407,5 +474,4 @@ public class DocumentService(AppDbContext db) : IDocumentService
             throw new InvalidOperationException("This operation is allowed only on draft documents.");
         return doc;
     }
-
 }

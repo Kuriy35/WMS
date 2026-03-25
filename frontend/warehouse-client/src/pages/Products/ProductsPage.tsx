@@ -14,6 +14,7 @@ import TableFooter from '../../components/TableFooter';
 function ProductDetailsModal({ productId, onClose }: { productId: number, onClose: () => void }) {
   const { data, isLoading } = useProductFullDetail(productId);
   const [showEmptyEntities, setShowEmptyEntities] = useState(false);
+  const [isDescExpanded, setIsDescExpanded] = useState(false);
 
   if (isLoading) return (
     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.4)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(8px)' }}>
@@ -27,9 +28,32 @@ function ProductDetailsModal({ productId, onClose }: { productId: number, onClos
   const totalStock = (stock || []).reduce((acc: number, s: any) => acc + (s.totalQty || s.quantity || 0), 0);
   const isLowStock = totalStock <= product.minStockLevel;
 
+  const totalValue = stock.reduce((acc: number, s: any) => {
+    const batch = batches.find((b: any) => b.id === s.batchId);
+    return acc + (s.quantity * (batch?.purchasePrice || 0));
+  }, 0);
+
   const filteredStock = showEmptyEntities ? stock : stock.filter((s: any) => (s.quantity || 0) > 0);
-  const filteredBatches = showEmptyEntities ? batches : batches.filter((b: any) => (b.quantity || 0) > 0);
-  const activeBatchesCount = batches.filter((b: any) => (b.quantity || 0) > 0).length;
+
+  const getStatusBadge = (expiryDate: string | null) => {
+    if (!expiryDate || isNaN(new Date(expiryDate).getTime())) return <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#ecfdf5', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #a7f3d0', color: '#059669', whiteSpace: 'nowrap' }}>Оптимально</span>;
+    
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const expDate = new Date(expiryDate);
+    expDate.setHours(0, 0, 0, 0);
+    const diffTime = expDate.getTime() - today.getTime();
+
+    if (diffTime < 0) {
+      return <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#fef2f2', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #fecaca', color: '#dc2626', whiteSpace: 'nowrap' }}>Прострочено</span>;
+    } else if (diffTime < 30 * 24 * 60 * 60 * 1000) {
+      return <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#fffbeb', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #fde68a', color: '#d97706', whiteSpace: 'nowrap' }}>Спливає</span>;
+    } else {
+      return <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#ecfdf5', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #a7f3d0', color: '#059669', whiteSpace: 'nowrap' }}>Оптимально</span>;
+    }
+  };
+
+  const hasDescription = product.description && product.description !== "-";
 
   return (
     <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(8px)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -38,167 +62,132 @@ function ProductDetailsModal({ productId, onClose }: { productId: number, onClos
           Закрити
         </button>
         
-        <div style={{ marginBottom: '3rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', marginBottom: '1.5rem' }}>
-            <div>
-               <h2 style={{ fontSize: '2.25rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>{product.name}</h2>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '2rem' }}>
-                  <span style={{ color: '#64748b' }}>Артикул: <strong style={{color: '#1e293b'}}>{product.sku}</strong></span>
-                  <span style={{ color: '#64748b' }}>Категорія: <strong style={{color: '#1e293b'}}>{product.category.name}</strong></span>
-                  {product.barcode && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-                      <span style={{ color: '#64748b' }}>GTIN: <strong style={{color: '#1e293b'}}>{product.barcode}</strong></span>
-                      {isLowStock && (
-                        <span className="badge" style={{ background: '#fffbeb', color: '#d97706', border: '1px solid #fef3c7', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>
-                           Низький запас
-                        </span>
-                      )}
-                    </div>
-                  )}
-                </div>
-            </div>
+        <div style={{ marginBottom: '2.5rem' }}>
+          <h2 style={{ fontSize: '2.25rem', fontWeight: 800, margin: '0 0 1rem 0', color: '#1e293b', letterSpacing: '-0.025em' }}>{product.name}</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap', fontSize: '0.875rem', color: '#64748b' }}>
+            <span>Артикул: <strong style={{ color: '#1e293b' }}>{product.sku}</strong></span>
+            <span>Категорія: <strong style={{ color: '#1e293b' }}>{product.category.name}</strong></span>
+            {product.barcode && <span>Штрихкод: <strong style={{ color: '#1e293b' }}>{product.barcode}</strong></span>}
+            {isLowStock && (
+              <span className="badge" style={{ background: '#fffbeb', color: '#d97706', border: '1px solid #fef3c7', fontSize: '0.65rem', fontWeight: 800, textTransform: 'uppercase' }}>
+                Низький запас
+              </span>
+            )}
           </div>
         </div>
 
-        <div className="grid-responsive" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.5rem', marginBottom: '3rem' }}>
-           <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 800, marginBottom: '0.75rem', letterSpacing: '0.05em' }}>Загальний залишок</div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 800, color: isLowStock ? '#dc2626' : '#1e293b' }}>
-                {(totalStock ?? 0).toLocaleString()} <span style={{ fontSize: '1rem', fontWeight: 500, color: '#94a3b8' }}>{mapUnit(product.unit)}</span>
+        <div className="grid-responsive" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1.25rem', marginBottom: '2.5rem' }}>
+           <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 800, marginBottom: '0.5rem', letterSpacing: '0.05em' }}>Загальний залишок</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: isLowStock ? '#dc2626' : '#1e293b' }}>
+                {(totalStock ?? 0).toLocaleString()} <span style={{ fontSize: '0.875rem', fontWeight: 500, color: '#94a3b8' }}>{mapUnit(product.unit)}</span>
               </div>
            </div>
-           <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 800, marginBottom: '0.75rem', letterSpacing: '0.05em' }}>Мінімальний запас</div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b' }}>
-                {(product.minStockLevel ?? 0).toLocaleString()} <span style={{ fontSize: '1rem', fontWeight: 500, color: '#94a3b8' }}>{mapUnit(product.unit)}</span>
+           <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 800, marginBottom: '0.5rem', letterSpacing: '0.05em' }}>Мінімальний запас</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#1e293b' }}>
+                {(product.minStockLevel ?? 0).toLocaleString()} <span style={{ fontSize: '0.875rem', fontWeight: 500, color: '#94a3b8' }}>{mapUnit(product.unit)}</span>
               </div>
            </div>
-           <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 800, marginBottom: '0.75rem', letterSpacing: '0.05em' }}>Об'єм одиниці (м³)</div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#1e293b' }}>
-                 {(product.unitVolume ?? 0).toLocaleString()} <span style={{ fontSize: '1rem', fontWeight: 500, color: '#94a3b8' }}>м³.</span>
+           <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 800, marginBottom: '0.5rem', letterSpacing: '0.05em' }}>Об'єм одиниці</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#1e293b' }}>
+                 {(product.unitVolume ?? 0).toLocaleString()} <span style={{ fontSize: '0.875rem', fontWeight: 500, color: '#94a3b8' }}>м³</span>
               </div>
            </div>
-           <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-              <div style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 800, marginBottom: '0.75rem', letterSpacing: '0.05em' }}>Активні партії</div>
-              <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#2563eb' }}>
-                {activeBatchesCount}
+           <div className="card" style={{ background: '#f8fafc', border: '1px solid #e2e8f0', padding: '1.25rem' }}>
+              <div style={{ fontSize: '0.65rem', color: '#64748b', textTransform: 'uppercase', fontWeight: 800, marginBottom: '0.5rem', letterSpacing: '0.05em' }}>Загальна вартість</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: '#10b981' }}>
+                {totalValue.toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴
               </div>
            </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '3rem' }}>
-          <div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#1e293b' }}>
-               Наявність на складах
-            </h3>
-            <div className="table-container" style={{ maxHeight: '400px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
+        <div style={{ marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.25rem' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: '#1e293b' }}>Детальні залишки по партіях</h3>
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: '#64748b', cursor: 'pointer' }}>
+              <input type="checkbox" checked={showEmptyEntities} onChange={(e) => setShowEmptyEntities(e.target.checked)} style={{ accentColor: '#2563eb' }} />
+              <span>Показати нульові залишки</span>
+            </label>
+          </div>
+          
+          <div className="card" style={{ padding: 0, border: '1px solid #e2e8f0', borderRadius: '12px' }}>
+            <div className="table-container" style={{ height: '400px', overflowY: 'auto' }}>
               <table className="table-premium">
                 <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                   <tr>
-                    <th>Склад</th>
-                    <th>Комірка</th>
+                    <th>Партія</th>
+                    <th>Склад / Комірка</th>
                     <th style={{ textAlign: 'right' }}>Кількість</th>
+                    <th style={{ textAlign: 'right' }}>Ціна закупівлі</th>
                     <th>Термін придатності</th>
+                    <th>Свіжість партії</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredStock.map((s: any, i: number) => (
-                    <tr key={i} style={{ opacity: (s.quantity || 0) === 0 ? 0.5 : 1 }}>
-                      <td><div style={{ fontWeight: 700, color: '#1e293b' }}>{s.warehouseName}</div></td>
-                      <td><code style={{ fontSize: '0.8125rem', color: '#64748b' }}>{s.cellName}</code></td>
-                      <td style={{ textAlign: 'right' }}><strong style={{ color: '#1e293b' }}>{(s.quantity ?? 0).toLocaleString()}</strong></td>
-                      <td>
-                         {s.expiryDate && !isNaN(new Date(s.expiryDate).getTime()) ? (
-                           <span style={{ color: '#dc2626', fontWeight: 700, fontSize: '0.8125rem' }}>
-                             {new Date(s.expiryDate).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })}
-                           </span>
-                          ) : <span style={{ color: '#94a3b8', fontSize: '0.8125rem' }}>-</span>}
-                      </td>
-                    </tr>
-                  ))}
-                  {stock.length === 0 && (
+                  {filteredStock.map((s: any, i: number) => {
+                    const batch = batches.find((b: any) => b.id === s.batchId);
+                    return (
+                      <tr key={i}>
+                        <td><span style={{ fontWeight: 700, color: '#94a3b8' }}>#{s.batchId}</span></td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                            <span style={{ fontWeight: 700, color: '#1e293b' }}>{s.warehouseName}</span>
+                            <span style={{ color: '#cbd5e1' }}>/</span>
+                            <code style={{ fontSize: '0.75rem', color: '#64748b' }}>{s.cellName}</code>
+                          </div>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <strong style={{ color: '#1e293b' }}>{(s.quantity ?? 0).toLocaleString()}</strong>
+                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginLeft: '0.25rem' }}>{mapUnit(product.unit)}</span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ fontWeight: 700, color: '#15803d' }}>{(batch?.purchasePrice ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴</div>
+                        </td>
+                        <td>
+                           {s.expiryDate && !isNaN(new Date(s.expiryDate).getTime()) ? (
+                             <span style={{ color: '#475569', fontWeight: 600, fontSize: '0.8125rem' }}>
+                               {new Date(s.expiryDate).toLocaleDateString('uk-UA', { day: 'numeric', month: 'long', year: 'numeric' })}
+                             </span>
+                            ) : <span style={{ color: '#94a3b8', fontSize: '0.8125rem' }}>-</span>}
+                        </td>
+                        <td>{getStatusBadge(s.expiryDate)}</td>
+                      </tr>
+                    );
+                  })}
+                  {filteredStock.length === 0 && (
                      <tr>
-                        <td colSpan={4} style={{ textAlign: 'center', padding: '4rem', color: '#94a3b8' }}>
-                           Запасів на складах не знайдено.
+                        <td colSpan={6} style={{ textAlign: 'center', padding: '4rem', color: '#94a3b8' }}>
+                           Запасів за обраними критеріями не знайдено
                         </td>
                      </tr>
                   )}
                 </tbody>
               </table>
             </div>
-          </div>
-
-          <div>
-             <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '0.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', color: '#1e293b' }}>
-                Список партій <span style={{ fontSize: '0.875rem', fontWeight: 600, color: '#64748b' }}>(активних: {activeBatchesCount} із {batches.length})</span>
-             </h3>
-             <div style={{ marginBottom: '1.25rem' }}>
-               <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem', color: '#475569', cursor: 'pointer' }}>
-                 <input 
-                   type="checkbox" 
-                   checked={showEmptyEntities} 
-                   onChange={(e) => setShowEmptyEntities(e.target.checked)}
-                   style={{ accentColor: '#2563eb', cursor: 'pointer' }}
-                 />
-                 Показати вичерпані партії
-               </label>
-             </div>
-             
-             <div className="table-container" style={{ maxHeight: '400px', overflowY: 'auto', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
-               <table className="table-premium">
-                 <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
-                   <tr>
-                     <th>Партія №</th>
-                     <th style={{ textAlign: 'right' }}>Кількість</th>
-                     <th style={{ textAlign: 'right' }}>Ціна закупки</th>
-                     <th>Статус</th>
-                   </tr>
-                 </thead>
-                  <tbody>
-                    {filteredBatches.map((b: any) => {
-                      const qty = b.quantity || 0;
-                      let statusBadge = null;
-                      if (qty === 0) {
-                        statusBadge = <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#f8fafc', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #e2e8f0', color: '#64748b' }}>Вичерпано</span>;
-                      } else if (b.expiryDate && !isNaN(new Date(b.expiryDate).getTime())) {
-                        const today = new Date();
-                        today.setHours(0, 0, 0, 0);
-                        const expDate = new Date(b.expiryDate);
-                        expDate.setHours(0, 0, 0, 0);
-                        const diffTime = expDate.getTime() - today.getTime();
-                        if (diffTime < 0) {
-                          statusBadge = <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#fef2f2', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #fecaca', color: '#dc2626', whiteSpace: 'nowrap' }}>Прострочено</span>;
-                        } else if (diffTime < 30 * 24 * 60 * 60 * 1000) {
-                          statusBadge = <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#fffbeb', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #fde68a', color: '#d97706', whiteSpace: 'nowrap' }}>Спливає</span>;
-                        } else {
-                          statusBadge = <span style={{ fontSize: '0.75rem', fontWeight: 700, background: '#ecfdf5', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #a7f3d0', color: '#059669', whiteSpace: 'nowrap' }}>OK</span>;
-                        }
-                      }
-
-                      return (
-                        <tr key={b.id} style={{ opacity: qty === 0 ? 0.5 : 1 }}>
-                          <td><span style={{ fontWeight: 600, color: '#94a3b8' }}># {b.id}</span></td>
-                          <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e293b' }}>{qty.toLocaleString()}</td>
-                          <td style={{ textAlign: 'right' }}>
-                              <div style={{ fontWeight: 700, color: '#15803d' }}>{(b.purchasePrice ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴</div>
-                          </td>
-                          <td style={{ whiteSpace: 'nowrap' }}>{statusBadge}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-               </table>
-             </div>
-
-             <div className="card" style={{ marginTop: '2.5rem', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                <h4 style={{ fontSize: '0.65rem', fontWeight: 800, marginBottom: '0.75rem', textTransform: 'uppercase', color: '#64748b', letterSpacing: '0.05em' }}>Технічний опис</h4>
-                <p style={{ color: '#1e293b', fontSize: '0.9375rem', lineHeight: 1.6, margin: 0 }}>
-                  {product.description || "-"}
-                </p>
-             </div>
+            <div style={{ padding: '1rem 1.5rem', borderTop: '1px solid #e2e8f0', background: '#f8fafc', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+               <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Всього позицій: {filteredStock.length}</span>
+               <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>Загальна вартість: <strong style={{color: '#10b981'}}>{totalValue.toLocaleString(undefined, { minimumFractionDigits: 2 })} ₴</strong></span>
+            </div>
           </div>
         </div>
+
+        {hasDescription && (
+          <div style={{ marginTop: '2rem', borderTop: '1px solid #f1f5f9', paddingTop: '1.5rem' }}>
+             <button 
+               onClick={() => setIsDescExpanded(!isDescExpanded)} 
+               style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'none', border: 'none', color: '#64748b', fontSize: '0.8125rem', fontWeight: 800, textTransform: 'uppercase', cursor: 'pointer', padding: 0 }}
+             >
+               {isDescExpanded ? '▼ Приховати інформацію' : '▶ Додаткова інформація'}
+             </button>
+             {isDescExpanded && (
+               <div style={{ marginTop: '1rem', padding: '1.25rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0', color: '#475569', fontSize: '0.9375rem', lineHeight: 1.6 }}>
+                 {product.description}
+               </div>
+             )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -256,7 +245,8 @@ export default function ProductsPage() {
           }
         });
         setEditingProduct(null);
-        toast.success('Товар оновлено.');
+        setIsCreateModalOpen(false);
+        toast.success('Товар оновлено');
       } else {
         await createProduct.mutateAsync({
           name: form.name,
@@ -269,7 +259,7 @@ export default function ProductsPage() {
           description: form.description || null
         });
         setIsCreateModalOpen(false);
-        toast.success("Товар створено.");
+        toast.success("Товар створено");
       }
       setForm({ name: '', sku: '', barcode: '', unit: 'pcs', unitVolume: '', minStockLevel: '', categoryId: '', description: '' });
     } catch (err: any) {
@@ -296,7 +286,7 @@ export default function ProductsPage() {
     if (!confirm("Видалити цей товар? Усі пов'язані дані будуть видалені.")) return;
     try {
       await deleteProduct.mutateAsync(id);
-      toast.success('Товар видалено.');
+      toast.success('Товар видалено');
     } catch (err: any) {
       toast.error(extractError(err, 'Не вдалося видалити товар.'));
     }
@@ -308,7 +298,7 @@ export default function ProductsPage() {
         <div>
           <h1 className="page-title" style={{ color: '#1e293b' }}>Каталог товарів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Управління <strong>{totalCount} товарами</strong> у глобальному каталозі.
+            Управління <strong>{totalCount} товарами</strong> у глобальному каталозі
           </p>
         </div>
         
@@ -336,16 +326,17 @@ export default function ProductsPage() {
           <div style={{ flexShrink: 0, width: '200px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Категорія</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterCategory ?? ''} onChange={(e) => setFilterCategory(e.target.value ? Number(e.target.value) : undefined)}>
-              <option value="">Весь каталог</option>
+              <option value="">Будь-яка</option>
               {categoryItems.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Статус запасів</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
-              <option value="">Усі стани</option>
+              <option value="">Усі</option>
               <option value="OK">Оптимально</option>
               <option value="Low">Низький запас</option>
+              <option value="Expired">Прострочено</option>
             </select>
          </div>
          <div style={{ display: 'flex', alignItems: 'flex-end', height: '100%', paddingBottom: '0.125rem' }}>
@@ -408,7 +399,7 @@ export default function ProductsPage() {
                           : <span className="badge" style={{ background: '#f0fdf4', color: '#15803d', border: '1px solid #dcfce7', fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase', whiteSpace: 'nowrap' }}>Оптимально</span>}
                       </td>
                       <td style={{ textAlign: 'right', fontWeight: 700, color: '#1e293b' }}>
-                         {p.unitVolume} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#94a3b8' }}>м³.</span>
+                         {p.unitVolume} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#94a3b8' }}>м³</span>
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: '0.3rem', justifyContent: 'flex-end' }}>
@@ -432,7 +423,7 @@ export default function ProductsPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <p>Записів не знайдено.</p>
+            <p>Записів не знайдено</p>
           </div>
         )}
       </div>
@@ -445,7 +436,7 @@ export default function ProductsPage() {
                   <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>
                     {editingProduct ? 'Редагування товару' : 'Створення товару'}
                   </h2>
-                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>{editingProduct ? 'Оновіть характеристики існуючого товару.' : 'Зареєструйте новий товар у системі.'}</p>
+                  <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>{editingProduct ? 'Оновіть характеристики існуючого товару' : 'Зареєструйте новий товар у системі'}</p>
                </div>
                <button onClick={() => setIsCreateModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8', fontWeight: 700 }}>
                  <X size={20} />
@@ -455,11 +446,11 @@ export default function ProductsPage() {
             <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
               <div style={{ gridColumn: 'span 2' }}>
                 <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Назва товару</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} placeholder="Комерційна назва..." />
+                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.name} onChange={e => setForm(f => ({...f, name: e.target.value}))} placeholder="Назва товару..." />
               </div>
               <div>
-                   <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Артикул (SKU)</label>
-                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.sku} onChange={e => setForm(f => ({...f, sku: e.target.value}))} placeholder="Логічний ідентифікатор" />
+                   <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Артикул</label>
+                <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} required value={form.sku} onChange={e => setForm(f => ({...f, sku: e.target.value}))} placeholder="Артикул товару..." />
               </div>
               <div>
                 <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Категорія</label>
@@ -471,7 +462,7 @@ export default function ProductsPage() {
               <div>
                 <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Одиниця виміру</label>
                 <select className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.unit} onChange={e => setForm(f => ({...f, unit: e.target.value}))}>
-                   {[{v:'шт.',k:'pcs'}, {v:'кг.',k:'kg'}, {v:'л.',k:'liters'}, {v:'м³.',k:'m3'}, {v:'м.',k:'meters'}, {v:'палети',k:'pallets'}, {v:'ящики',k:'boxes'}].map(u => <option key={u.k} value={u.k}>{u.v}</option>)}
+                   {[{v:'шт',k:'pcs'}, {v:'кг',k:'kg'}, {v:'л',k:'liters'}, {v:'м³',k:'m3'}, {v:'м',k:'meters'}, {v:'палети',k:'pallets'}, {v:'ящики',k:'boxes'}].map(u => <option key={u.k} value={u.k}>{u.v}</option>)}
                 </select>
               </div>
               <div>
@@ -484,7 +475,7 @@ export default function ProductsPage() {
               </div>
               <div>
                  <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Штрихкод</label>
-                 <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.barcode} onChange={e => setForm(f => ({...f, barcode: e.target.value}))} placeholder="GTIN / EAN" />
+                 <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0' }} value={form.barcode} onChange={e => setForm(f => ({...f, barcode: e.target.value}))} placeholder="9993192932912" />
               </div>
               <div style={{ gridColumn: 'span 2' }}>
                 <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Опис товару</label>

@@ -1,17 +1,16 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Microsoft.Extensions.DependencyInjection;
-using WarehouseSystem.Application.Interfaces;
 
 namespace WarehouseSystem.Infrastructure.Data;
 
 /// <summary>
 /// EF Core SaveChanges interceptor that injects app.current_user_id and app.current_ip
 /// as PostgreSQL SET LOCAL session variables before every write operation.
-/// Uses IServiceProvider to resolve the scoped ICurrentUserService at call time,
-/// because this interceptor itself must be Singleton (required by EF Core).
 /// </summary>
-public class AuditSessionInterceptor(IServiceProvider serviceProvider) : SaveChangesInterceptor
+public class AuditSessionInterceptor(IHttpContextAccessor accessor) : SaveChangesInterceptor
 {
     public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
@@ -21,25 +20,18 @@ public class AuditSessionInterceptor(IServiceProvider serviceProvider) : SaveCha
         if (eventData.Context is not AppDbContext ctx)
             return await base.SavingChangesAsync(eventData, result, ct);
 
-        // Resolve the scoped service from the current HTTP request scope
-        // Falls back to empty strings if called outside an HTTP context (e.g., migrations)
-        string? userId = null;
-        string? ip = null;
-
-        var scopeFactory = serviceProvider.GetService<IServiceScopeFactory>();
-        if (scopeFactory != null)
-        {
-            using var scope = scopeFactory.CreateScope();
-            var currentUser = scope.ServiceProvider.GetService<ICurrentUserService>();
-            userId = currentUser?.UserId?.ToString();
-            ip = currentUser?.IpAddress;
-        }
+        var context = accessor.HttpContext;
+        var user = context?.User;
+        var claim = user?.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                    ?? user?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+        
+        string? userId = int.TryParse(claim, out var id) ? id.ToString() : null;
+        string? ip = context?.Connection.RemoteIpAddress?.ToString();
 
         var conn = ctx.Database.GetDbConnection();
         if (conn.State != System.Data.ConnectionState.Open)
             await conn.OpenAsync(ct);
 
-        // SET LOCAL — scoped to the current transaction, never leaks across requests
         await using var cmd = conn.CreateCommand();
         cmd.CommandText =
             $"SET LOCAL app.current_user_id = '{userId ?? ""}'; " +

@@ -61,12 +61,12 @@ export default function DocumentsPage() {
   }, [debouncedSearch, type, status, warehouseId]);
 
   const handleComplete = async (id: number) => {
-    if (!confirm('Завершити цей документ? Ця операція оновить залишки на складі.')) return;
+    if (!confirm('Завершити цей документ? Ця операція оновить залишки на складі')) return;
     try {
       await completeDoc.mutateAsync(id);
-      toast.success('Документ завершено.');
+      toast.success('Документ завершено', { id: 'doc-action' });
     } catch (err: any) {
-      toast.error(extractError(err, 'Не вдалося завершити документ.'));
+      toast.error(extractError(err, 'Не вдалося завершити документ'), { id: 'doc-action' });
     }
   };
 
@@ -74,9 +74,9 @@ export default function DocumentsPage() {
     if (!confirm('Скасувати цей складський документ?')) return;
     try {
       await cancelDoc.mutateAsync(id);
-      toast.success('Документ скасовано.');
+      toast.success('Документ скасовано', { id: 'doc-action' });
     } catch (err: any) {
-      toast.error(extractError(err, 'Не вдалося скасувати документ.'));
+      toast.error(extractError(err, 'Не вдалося скасувати документ'), { id: 'doc-action' });
     }
   };
 
@@ -84,9 +84,9 @@ export default function DocumentsPage() {
     if (!confirm('Видалити цей документ зі списку?')) return;
     try {
       await deleteDoc.mutateAsync(id);
-      toast.success('Запис видалено.');
+      toast.success('Запис видалено', { id: 'doc-action' });
     } catch (err: any) {
-      toast.error(extractError(err, 'Не вдалося видалити запис.'));
+      toast.error(extractError(err, 'Не вдалося видалити запис'), { id: 'doc-action' });
     }
   };
 
@@ -97,9 +97,9 @@ export default function DocumentsPage() {
     <div style={{ maxWidth: '1400px', margin: '0 auto', color: '#1e293b' }}>
       <div className="page-header" style={{ marginBottom: '2.5rem' }}>
         <div>
-          <h1 className="page-title" style={{ color: '#1e293b' }}>Список документів</h1>
+          <h1 className="page-title" style={{ color: '#1e293b' }}>Документи</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Всього <strong>{totalCount} документів</strong>.
+            Всього <strong>{totalCount} документів</strong>
           </p>
         </div>
         
@@ -127,26 +127,26 @@ export default function DocumentsPage() {
          <div style={{ flexShrink: 0, width: '200px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Тип документа</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={type} onChange={e => setType(e.target.value)}>
-              <option value="">Повний спектр</option>
+              <option value="">Будь-який</option>
               <option value="inbound">Прихід товарів</option>
               <option value="outbound">Відвантаження товарів</option>
-              <option value="transfer">Міжскладське переміщення</option>
+              <option value="transfer">Переміщення</option>
               <option value="write_off">Списання</option>
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Статус</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={status} onChange={e => setStatus(e.target.value)}>
-              <option value="">Усі стани</option>
+              <option value="">Будь-який</option>
               <option value="draft">Чернетка</option>
-              <option value="completed">Завершений документ</option>
-              <option value="cancelled">Анульований документ</option>
+              <option value="completed">Завершено</option>
+              <option value="cancelled">Скасовано</option>
             </select>
          </div>
          <div style={{ flexShrink: 0, width: '200px' }}>
             <label className="filter-label" style={{ color: '#64748b' }}>Склад</label>
             <select className="filter-input" style={{ border: '1px solid #e2e8f0' }} value={warehouseId} onChange={e => setWarehouseId(e.target.value)}>
-              <option value="">Глобальна мережа</option>
+              <option value="">Будь-який</option>
               {warehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
          </div>
@@ -165,10 +165,10 @@ export default function DocumentsPage() {
 
       <div className="card" style={{ padding: 0, overflow: 'hidden', border: '1px solid #e2e8f0' }}>
         {isFetching && (!data || docItems.length === 0) ? (
-          <TableSkeleton rows={10} />
+          <TableSkeleton rows={10} columns={6} />
         ) : docItems.length > 0 ? (
           <>
-            <div className="table-scroll">
+            <div className="table-scroll" style={{ minHeight: '520px' }}>
               {isFetching && (
                 <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '2px', background: 'var(--accent)', opacity: 0.5, zIndex: 20 }}>
                   <div className="animate-pulse" style={{ height: '100%', background: 'var(--accent)' }}></div>
@@ -208,7 +208,16 @@ export default function DocumentsPage() {
                                       );
                                    })()}
                                 </div>
-                                 <div style={{ fontSize: '0.75rem', color: '#64748b', fontFamily: 'monospace', marginTop: '0.1rem' }}>{doc.number || '-'}</div>
+                                  <div style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, marginTop: '0.25rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '300px' }}>
+                                    {(() => {
+                                      const type = doc.type.toLowerCase();
+                                      if (type === 'inbound') return `Склад: ${doc.warehouseDst || 'Не вказано'}`;
+                                      if (type === 'write_off' || type === 'writeoff') return `Склад: ${doc.warehouseSrc || 'Не вказано'}`;
+                                      if (type === 'outbound') return `Контрагент: ${doc.counterparty || 'Не вказано'}`;
+                                      if (type === 'transfer') return `${doc.warehouseSrc || 'Не вказано'} -> ${doc.warehouseDst || 'Не вказано'}`;
+                                      return 'Не вказано';
+                                    })()}
+                                 </div>
                             </div>
                           </div>
                         </td>
@@ -234,11 +243,6 @@ export default function DocumentsPage() {
                             <span className={`badge ${s.class}`} style={{ gap: '0.5rem', fontWeight: 800, fontSize: '0.65rem' }}>
                               {s.label.toUpperCase()}
                             </span>
-                            {isDraft && doc.hasShortage && (
-                              <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fecaca', fontWeight: 800, fontSize: '0.6rem', gap: '0.3rem', padding: '0.2rem 0.5rem' }}>
-                                ОЧІКУЄ ПОПОВНЕННЯ
-                              </span>
-                            )}
                           </div>
                         </td>
                         <td>
@@ -251,9 +255,9 @@ export default function DocumentsPage() {
                                 <button 
                                   className="btn btn-ghost" 
                                   onClick={() => handleComplete(doc.id)} 
-                                  disabled={completeDoc.isPending || doc.hasShortage} 
-                                  title={doc.hasShortage ? "Неможливо завершити (нестача товару)" : "Завершити"} 
-                                  style={{ color: '#10b981', padding: '0 0.5rem', height: '32px', opacity: doc.hasShortage ? 0.3 : 1, cursor: doc.hasShortage ? 'not-allowed' : 'pointer' }}
+                                  disabled={completeDoc.isPending} 
+                                  title="Завершити" 
+                                  style={{ color: '#10b981', padding: '0 0.5rem', height: '32px' }}
                                 >
                                   <Check size={16} />
                                 </button>
@@ -279,7 +283,7 @@ export default function DocumentsPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '8rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <p>Записів не знайдено.</p>
+            <p>Записів не знайдено</p>
             <button className="btn btn-primary" onClick={() => navigate('/documents/new')} style={{ marginTop: '2.5rem', padding: '0.75rem 2.5rem' }}>
               Створити перший документ
             </button>

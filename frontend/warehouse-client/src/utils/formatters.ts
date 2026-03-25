@@ -2,16 +2,16 @@ export const mapUnit = (unit?: string): string => {
   if (!unit) return '-';
   const u = unit.toUpperCase();
   const map: Record<string, string> = {
-    'PCS': 'шт.',
-    'KG': 'кг.',
-    'PACK': 'уп.',
-    'LITERS': 'л.',
-    'L': 'л.',
-    'BOX': 'ящ.',
-    'TON': 'т.',
-    'GRAMS': 'г.',
-    'ML': 'мл.',
-    'M3': 'м³.'
+    'PCS': 'шт',
+    'KG': 'кг',
+    'PACK': 'уп',
+    'LITERS': 'л',
+    'L': 'л',
+    'BOX': 'ящ',
+    'TON': 'т',
+    'GRAMS': 'г',
+    'ML': 'мл',
+    'M3': 'м³'
   };
   return map[u] || unit;
 };

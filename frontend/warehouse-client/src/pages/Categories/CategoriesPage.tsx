@@ -37,10 +37,10 @@ export default function CategoriesPage() {
     try {
       if (editingCategory) {
         await updateCategory.mutateAsync({ id: editingCategory.id, data: form });
-        toast.success('Категорію оновлено.');
+        toast.success('Категорію оновлено');
       } else {
         await createCategory.mutateAsync(form);
-        toast.success('Категорію створено.');
+        toast.success('Категорію створено');
       }
       setForm({ name: '', description: '-' });
       setEditingCategory(null);
@@ -50,11 +50,15 @@ export default function CategoriesPage() {
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!confirm('Видалити цю категорію?')) return;
+  const handleDelete = async (id: number, productCount: number) => {
+    if (productCount > 0) {
+      toast.error(`Неможливо видалити категорію: вона містить ${productCount} товарів. Спочатку видаліть або змініть категорію для цих товарів.`, { id: 'cat-delete-err' });
+      return;
+    }
+    if (!confirm('Ви впевнені, що хочете видалити цю порожню категорію?')) return;
     try {
       await deleteCategory.mutateAsync(id);
-      toast.success('Категорію видалено.');
+      toast.success('Категорію видалено');
     } catch (err: any) {
       toast.error(extractError(err, 'Не вдалося видалити категорію.'));
     }
@@ -72,7 +76,7 @@ export default function CategoriesPage() {
         <div>
           <h1 className="page-title" style={{ color: '#1e293b' }}>Категорії товарів</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Всього <strong>{totalCount} категорій</strong>.
+            Всього <strong>{totalCount} категорій</strong>
           </p>
         </div>
         
@@ -159,7 +163,7 @@ export default function CategoriesPage() {
                           <button 
                             className="btn btn-ghost"
                             style={{ color: '#dc2626', fontSize: '0.75rem', fontWeight: 600, padding: '0 0.5rem', height: '32px' }}
-                            onClick={() => handleDelete(c.id)}
+                            onClick={() => handleDelete(c.id, c.productCount)}
                             disabled={deleteCategory.isPending}
                             title="Видалити"
                           >
@@ -182,7 +186,7 @@ export default function CategoriesPage() {
           </>
         ) : (
           <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <p>Записів не знайдено.</p>
+            <p>Записів не знайдено</p>
             <button className="btn btn-primary" onClick={() => setIsModalOpen(true)} style={{ marginTop: '2rem' }}>
                Додати категорію
             </button>
@@ -199,7 +203,7 @@ export default function CategoriesPage() {
                     {editingCategory ? 'Редагування категорії' : 'Створення категорії'}
                   </h2>
                   <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>
-                    {editingCategory ? 'Оновіть параметри існуючої категорії.' : 'Додайте нову категорію товарів.'}
+                    {editingCategory ? 'Оновіть параметри існуючої категорії' : 'Додайте нову категорію товарів'}
                   </p>
                </div>
                <button onClick={() => setIsModalOpen(false)} className="btn btn-ghost" style={{ padding: '0.5rem', color: '#94a3b8', fontWeight: 700 }}>

@@ -1,4 +1,4 @@
-﻿-- =============================================================================
+-- =============================================================================
 -- 02_views.sql  —  Warehouse Management System
 -- Standard SQL views only — NO materialized views.
 -- =============================================================================
@@ -58,3 +58,19 @@ JOIN storage_cell sc ON sc.id   = s.cell_id
 JOIN warehouse    w  ON w.id    = sc.warehouse_id
 WHERE p.is_deleted = FALSE
 GROUP BY p.id, p.name, p.sku, p.unit, p.min_stock_level, w.id, w.name;
+
+-- ---------------------------------------------------------------------------
+-- v_cell_content
+-- Granular view of items inside storage cells (for map/inventory views).
+-- ---------------------------------------------------------------------------
+CREATE VIEW v_cell_content AS
+SELECT
+    s.cell_id,
+    p.id           AS product_id,
+    p.name         AS product_name,
+    b.id           AS batch_id,
+    s.quantity,
+    (s.quantity * p.unit_volume) AS total_volume
+FROM stock        s
+JOIN batch        b  ON b.id  = s.batch_id
+JOIN product      p  ON p.id  = b.product_id;

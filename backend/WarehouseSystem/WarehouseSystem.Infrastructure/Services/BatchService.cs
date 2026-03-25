@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
+using WarehouseSystem.Domain.Enums;
 using WarehouseSystem.Infrastructure.Data;
 
 namespace WarehouseSystem.Infrastructure.Services;
@@ -33,24 +34,41 @@ public class BatchService(AppDbContext db) : IBatchService
                 s.Batch.ManufactureDate,
                 s.Batch.ExpiryDate,
                 s.Batch.CreatedAt,
-                s.Quantity,
+                Physical = s.Quantity,
+                Reserved = s.Batch.ReservedQuantity,
                 s.CellId,
                 CellName = s.Cell.Name,
                 Unit = s.Batch.Product.Unit.ToString()
             })
-            .Where(x => x.Quantity > 0);
+            .Where(x => x.Physical > 0);
 
             var totalCount = await projected.CountAsync();
             var data = await projected.OrderByDescending(x => x.CreatedAt)
                 .Skip((page - 1) * pageSize).Take(pageSize)
                 .ToListAsync();
 
-            var items = data.Select(x => new BatchDto(
-                x.BatchId, x.ProductId, x.ProductName, x.PurchasePrice,
-                x.ManufactureDate, x.ExpiryDate, x.CreatedAt, x.Quantity,
-                x.CellId, x.CellName, x.Unit)).ToList();
+            // We need a secondary query to get total physical stock for these batches to calc global availability
+            var batchIds = data.Select(x => x.BatchId).Distinct().ToList();
+            var totalPhysicalMap = await db.Stocks
+                .Where(s => batchIds.Contains(s.BatchId))
+                .GroupBy(s => s.BatchId)
+                .Select(g => new { BatchId = g.Key, TotalPhysical = g.Sum(s => s.Quantity) })
+                .ToDictionaryAsync(x => x.BatchId, x => x.TotalPhysical);
 
-            return new PagedResponse<BatchDto>(items, totalCount, page, pageSize);
+            var batchItems = data.Select(x => {
+                var totalPhysical = totalPhysicalMap.GetValueOrDefault(x.BatchId, 0m);
+                var globalAvailable = totalPhysical - x.Reserved;
+                // available in THIS cell is limited by both physical stock in cell AND global remaining availability
+                var cellAvailable = Math.Max(0, Math.Min(x.Physical, globalAvailable));
+                
+                return new BatchDto(
+                    x.BatchId, x.ProductId, x.ProductName, x.PurchasePrice,
+                    x.ManufactureDate, x.ExpiryDate, x.CreatedAt, x.Physical,
+                    x.Reserved, cellAvailable, x.CellId, x.CellName, x.Unit
+                );
+            }).ToList();
+
+            return new PagedResponse<BatchDto>(batchItems, totalCount, page, pageSize);
         }
         else
         {
@@ -69,24 +87,33 @@ public class BatchService(AppDbContext db) : IBatchService
             q = q.Where(b => b.Stocks.Any(s => s.Quantity > 0));
 
             var totalCount = await q.CountAsync();
-            var items = await q.OrderByDescending(b => b.CreatedAt)
+            var data2 = await q.OrderByDescending(b => b.CreatedAt)
                 .Skip((page - 1) * pageSize).Take(pageSize)
-                .Select(b => new BatchDto(
-                    b.Id, b.ProductId, b.Product.Name, b.PurchasePrice,
-                    b.ManufactureDate, b.ExpiryDate, b.CreatedAt,
-                    b.Stocks.Sum(s => s.Quantity),
-                    null, null, b.Product.Unit.ToString()))
+                .Select(b => new { 
+                    b.Id, b.ProductId, ProductName = b.Product.Name, 
+                    b.PurchasePrice, b.ManufactureDate, b.ExpiryDate, 
+                    b.CreatedAt, Unit = b.Product.Unit.ToString(),
+                    Physical = b.Stocks.Sum(s => s.Quantity),
+                    Reserved = b.ReservedQuantity
+                })
                 .ToListAsync();
 
-            return new PagedResponse<BatchDto>(items, totalCount, page, pageSize);
+            var batchItems = data2.Select(b => new BatchDto(
+                b.Id, b.ProductId, b.ProductName, b.PurchasePrice,
+                b.ManufactureDate, b.ExpiryDate, b.CreatedAt, b.Physical,
+                b.Reserved, Math.Max(0, b.Physical - b.Reserved), null, null, b.Unit
+            )).ToList();
+
+            return new PagedResponse<BatchDto>(batchItems, totalCount, page, pageSize);
         }
     }
 
     public async Task<BatchDto> GetByIdAsync(int id)
     {
-        var b = await db.Batches.Include(b => b.Product).FirstOrDefaultAsync(b => b.Id == id)
+        var b = await db.Batches.Include(b => b.Product).Include(b => b.Stocks).FirstOrDefaultAsync(b => b.Id == id)
             ?? throw new KeyNotFoundException($"Batch {id} not found.");
-        return new BatchDto(b.Id, b.ProductId, b.Product.Name, b.PurchasePrice, b.ManufactureDate, b.ExpiryDate, b.CreatedAt, b.Stocks?.Sum(s => s.Quantity), null, null, b.Product.Unit.ToString());
+        var physical = b.Stocks?.Sum(s => s.Quantity) ?? 0;
+        return new BatchDto(b.Id, b.ProductId, b.Product.Name, b.PurchasePrice, b.ManufactureDate, b.ExpiryDate, b.CreatedAt, physical, b.ReservedQuantity, physical - b.ReservedQuantity, null, null, b.Product.Unit.ToString());
     }
 
     public async Task<int> CreateAsync(CreateBatchRequest request)

@@ -86,7 +86,7 @@ export default function WarehouseDetailPage() {
   if (warehouseError || !warehouse) return (
     <div className="card" style={{ padding: '6rem 4rem', textAlign: 'center', maxWidth: '600px', margin: '6rem auto', border: '1px solid #e2e8f0' }}>
         <h2 style={{ fontSize: '1.75rem', fontWeight: 800, marginBottom: '1rem', color: '#1e293b' }}>Склад не знайдено</h2>
-        <p style={{ color: '#64748b', fontSize: '1rem', lineHeight: 1.6 }}>Склад з таким ідентифікатором не існує.</p>
+        <p style={{ color: '#64748b', fontSize: '1rem', lineHeight: 1.6 }}>Склад з таким ідентифікатором не існує</p>
         <button className="btn btn-ghost" style={{ marginTop: '2.5rem', border: '1px solid #e2e8f0' }} onClick={() => navigate('/warehouses')}>
            Повернутися до списку
         </button>
@@ -111,19 +111,19 @@ export default function WarehouseDetailPage() {
           cellId: editingCell.id,
           data: { name: cellForm.name, maxCapacity: Number(cellForm.maxCapacity) }
         });
-        toast.success('Комірку оновлено.');
+        toast.success('Комірку оновлено');
       } else {
         await addCell.mutateAsync({
           warehouseId,
           data: { name: cellForm.name, maxCapacity: Number(cellForm.maxCapacity) }
         });
-        toast.success('Нову комірку створено.');
+        toast.success('Нову комірку створено');
       }
       setIsCellModalOpen(false);
       setEditingCell(null);
       setCellForm({ name: '', maxCapacity: '' });
     } catch (err: any) {
-      toast.error(extractError(err, 'Не вдалося зберегти дані комірки.'));
+      toast.error(extractError(err, 'Не вдалося зберегти дані комірки'));
     }
   };
 
@@ -138,14 +138,14 @@ export default function WarehouseDetailPage() {
     e.stopPropagation();
     const loadInfo = inventory.find((cl: any) => cl.cellId === cellId);
     if (loadInfo && loadInfo.currentLoad > 0) {
-      toast.error('Видалення заборонено: Сектор містить активні запаси.');
+      toast.error('Видалення заборонено: Сектор містить активні запаси');
       return;
     }
 
-    if (!confirm('Виконати видалення цієї комірки зберігання? Дані будуть видалені назавжди.')) return;
+    if (!confirm('Виконати видалення цієї комірки зберігання? Дані будуть видалені назавжди')) return;
     try {
       await deleteCell.mutateAsync(cellId);
-      toast.success('Комірку видалено.');
+      toast.success('Комірку видалено');
     } catch (err: any) {
       toast.error(extractError(err, 'Не вдалося видалити комірку.'));
     }
@@ -227,11 +227,11 @@ export default function WarehouseDetailPage() {
         <div style={{ padding: '0 2rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', flexShrink: 0, height: '84px', boxSizing: 'border-box' }}>
            <div style={{ padding: '2rem 0' }}>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: '#1e293b' }}>Список комірок</h2>
-              <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b', marginTop: '0.2rem' }}>Статус та завантаження комірок складу.</p>
+              <p style={{ margin: 0, fontSize: '0.8125rem', color: '#64748b', marginTop: '0.2rem' }}>Статус та завантаження комірок складу</p>
            </div>
            <div style={{ background: '#fff', padding: '0.6rem 1.25rem', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginRight: '0.75rem' }}>Завантаження:</span>
-              <strong style={{ fontSize: '1.125rem', color: '#1e293b' }}>{inventory.reduce((acc, c) => acc + (c.currentLoad || 0), 0).toFixed(1)} м³.</strong>
+              <strong style={{ fontSize: '1.125rem', color: '#1e293b' }}>{inventory.reduce((acc, c) => acc + (c.currentLoad || 0), 0).toFixed(1)} м³</strong>
            </div>
         </div>
         
@@ -281,7 +281,7 @@ export default function WarehouseDetailPage() {
                         </td>
                         <td style={{ padding: '0 1.5rem' }}>
                           <span style={{ fontWeight: 800, color: '#1e293b', fontSize: '1rem' }}>{(c.currentLoad ?? 0).toLocaleString(undefined, { minimumFractionDigits: 1 })}</span>
-                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginLeft: '0.4rem', fontWeight: 600 }}>/ {c.maxCapacity} м³.</span>
+                          <span style={{ fontSize: '0.75rem', color: '#94a3b8', marginLeft: '0.4rem', fontWeight: 600 }}>/ {c.maxCapacity} м³</span>
                         </td>
                         <td style={{ padding: '0 1.5rem' }}>
                           <CompactProductList products={c.products} />
@@ -296,7 +296,7 @@ export default function WarehouseDetailPage() {
                   })}
                   {paginatedInventory.length === 0 && (
                      <tr style={{ height: '520px' }}>
-                        <td colSpan={5} style={{ textAlign: 'center', color: '#94a3b8' }}>Комірок не знайдено.</td>
+                        <td colSpan={5} style={{ textAlign: 'center', color: '#94a3b8' }}>Комірок не знайдено</td>
                      </tr>
                   )}
                 </tbody>
@@ -314,7 +314,7 @@ export default function WarehouseDetailPage() {
           <div style={{ padding: '0 2rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', flexShrink: 0, height: '80px', boxSizing: 'border-box' }}>
              <div style={{ padding: '1.25rem 0' }}>
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#1e293b' }}>Список комірок</h3>
-                <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>Управління комірками зберігання складу.</p>
+                <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>Управління комірками зберігання складу</p>
              </div>
              <button className="btn btn-primary btn-sm" onClick={() => setIsCellModalOpen(true)} style={{ fontWeight: 700, height: '32px', fontSize: '0.75rem' }}>
                Створити комірку
@@ -334,7 +334,7 @@ export default function WarehouseDetailPage() {
                     {warehouse.cells?.slice((cellPage - 1) * 10, cellPage * 10).map((cell: any) => (
                     <tr key={cell.id} style={{ height: '47.5px' }}>
                       <td style={{ padding: '0 1rem' }}><span style={{ fontWeight: 700, color: '#1e293b' }}>{cell.name}</span></td>
-                      <td style={{ padding: '0 1rem', color: '#2563eb', fontWeight: 800 }}>{cell.maxCapacity} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#94a3b8' }}>м³.</span></td>
+                      <td style={{ padding: '0 1rem', color: '#2563eb', fontWeight: 800 }}>{cell.maxCapacity} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#94a3b8' }}>м³</span></td>
                       <td style={{ padding: '0 1rem', textAlign:'right' }}>
                         <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
                           <button className="btn btn-ghost btn-sm" style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 600, padding: '0 0.5rem', height: '28px' }} onClick={(e) => openEditCell(e, cell)}>
@@ -349,7 +349,7 @@ export default function WarehouseDetailPage() {
                   ))}
                   {warehouse.cells?.length === 0 && (
                      <tr>
-                        <td colSpan={3} style={{ textAlign: 'center', padding: '4rem', color: '#94a3b8' }}>Секторів не знайдено.</td>
+                        <td colSpan={3} style={{ textAlign: 'center', padding: '4rem', color: '#94a3b8' }}>Секторів не знайдено</td>
                      </tr>
                   )}
                 </tbody>
@@ -365,7 +365,7 @@ export default function WarehouseDetailPage() {
           <div style={{ padding: '0 2rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc', flexShrink: 0, height: '80px', boxSizing: 'border-box' }}>
              <div style={{ padding: '1.25rem 0' }}>
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#1e293b' }}>Список товарів</h3>
-                <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>Актуальні залишки товарів у комірках.</p>
+                <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>Актуальні залишки товарів у комірках</p>
              </div>
              <div style={{ position: 'relative' }}>
                 <div style={{ position: 'relative' }}>
@@ -419,7 +419,7 @@ export default function WarehouseDetailPage() {
                     ))}
                     {stockItems.length === 0 && (
                        <tr style={{ height: '475px' }}>
-                          <td colSpan={4} style={{ textAlign: 'center', color: '#94a3b8' }}>Товарів не знайдено.</td>
+                          <td colSpan={4} style={{ textAlign: 'center', color: '#94a3b8' }}>Товарів не знайдено</td>
                        </tr>
                     )}
                   </tbody>
@@ -441,7 +441,7 @@ export default function WarehouseDetailPage() {
              </button>
              <div style={{ marginBottom: '2.5rem' }}>
                 <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: '#1e293b', letterSpacing: '-0.025em' }}>{editingCell ? 'Редагування комірки' : 'Створення комірки'}</h2>
-                <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Встановіть параметри комірки зберігання.</p>
+                <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Встановіть параметри комірки зберігання</p>
              </div>
              
              <form onSubmit={handleCellSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>

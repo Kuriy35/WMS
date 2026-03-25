@@ -19,11 +19,11 @@ public class AuthController(IAuthService auth, IUserService userService) : Contr
         Response.Cookies.Append("refresh_token", refreshToken, new CookieOptions { HttpOnly = true, Secure = secure, SameSite = SameSiteMode.Strict, Expires = exp.AddDays(7), Path = "/api/auth" });
         if (!string.IsNullOrEmpty(csrfToken)) Response.Cookies.Append("XSRF-TOKEN", csrfToken, new CookieOptions { HttpOnly = false, Secure = secure, SameSite = SameSiteMode.Strict, Expires = exp.AddDays(7), Path = "/" });
     }
-    [HttpPost("register")][AllowAnonymous] public async Task<IActionResult> Register([FromBody] RegisterRequest r) { await userService.RegisterAsync(r); return Ok(new { message = "Registration successful" }); }
+    [HttpPost("register")][Authorize(Roles = Roles.Admin)] public async Task<IActionResult> Register([FromBody] RegisterRequest r) { await userService.RegisterAsync(r); return Ok(new { message = "Registration successful" }); }
     [HttpPost("login")][AllowAnonymous] public async Task<IActionResult> Login([FromBody] LoginRequest r) { var res = await auth.LoginAsync(r, Request.Headers.UserAgent.ToString()); SetAuthCookies(res.AccessToken, res.RefreshToken, res.CsrfToken, res.ExpiresAt); return Ok(new { expiresAt = res.ExpiresAt }); }
     [HttpPost("logout")][Authorize] public async Task<IActionResult> Logout() { await auth.LogoutAsync(Request.Cookies["refresh_token"] ?? ""); Response.Cookies.Delete("access_token", new CookieOptions { Path = "/" }); Response.Cookies.Delete("refresh_token", new CookieOptions { Path = "/api/auth" }); Response.Cookies.Delete("XSRF-TOKEN", new CookieOptions { Path = "/" }); return NoContent(); }
     [HttpPost("refresh")][AllowAnonymous] public async Task<IActionResult> Refresh() { var token = Request.Cookies["refresh_token"] ?? throw new UnauthorizedAccessException(); var res = await auth.RefreshAsync(token); SetAuthCookies(res.AccessToken, res.RefreshToken, Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), res.ExpiresAt); return Ok(new { expiresAt = res.ExpiresAt }); }
-    [HttpGet("me")][Authorize] public async Task<IActionResult> Me([FromServices] ICurrentUserService me) => Ok(await auth.GetCurrentUserAsync(me.UserId!.Value));
+    [HttpGet("me")][Authorize] public async Task<IActionResult> Me([FromServices] ICurrentUserService me) { try { return Ok(await auth.GetCurrentUserAsync(me.UserId!.Value)); } catch (KeyNotFoundException) { return Unauthorized(); } }
 }
 
 [ApiController]
@@ -118,7 +118,7 @@ public class UserController(IUserService svc, ICurrentUserService me) : Controll
 [Authorize(Roles = Roles.Admin)]
 public class AdminController(IDataInitializationService svc) : ControllerBase
 {
-    [HttpPost("load-initial-data")] public async Task<IActionResult> LoadInitialData([FromQuery] string? s) => Ok(await svc.LoadInitialDataAsync(1, s));
+    [HttpPost("load-initial-data")] public async Task<IActionResult> LoadInitialData([FromQuery] string? source) => Ok(await svc.LoadInitialDataAsync(1, source));
     [HttpPost("generate-demo-data")] public async Task<IActionResult> GenerateDemoData() { var r = await svc.GenerateDemoDataAsync(1); var v = await svc.RunValidationQueriesAsync(); return Ok(new { generated = r, validationResults = v }); }
     [HttpGet("init-status")] public IActionResult GetInitStatus() => Ok(new { InitProgress.CurrentStage, InitProgress.CompletedStages, InitProgress.TechnicalLogs, InitProgress.IsRunning });
     [HttpPost("clear-db")] public async Task<IActionResult> ClearDb() => Ok(await svc.ClearDatabaseAsync());

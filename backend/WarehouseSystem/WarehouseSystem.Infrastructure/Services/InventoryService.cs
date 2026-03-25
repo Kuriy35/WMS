@@ -56,8 +56,13 @@ public class InventoryService(AppDbContext db) : IInventoryService
     {
         var i = await db.Inventories.Include(i => i.Warehouse).Include(i => i.User)
             .FirstOrDefaultAsync(i => i.Id == id) ?? throw new KeyNotFoundException($"Inventory {id} not found.");
+
+        var total = await db.InventoryLines.CountAsync(il => il.InventoryId == id);
+        var checkedCount = await db.InventoryLines.CountAsync(il => il.InventoryId == id && il.ActualQty != null);
+        var discrepancyCount = await db.InventoryLines.CountAsync(il => il.InventoryId == id && il.ActualQty != null && il.Discrepancy != 0);
+
         var status = i.Status == InventoryStatus.InProgress ? "in_progress" : i.Status.ToString().ToLower();
-        return new InventoryDetailResponse(i.Id, i.WarehouseId, i.Warehouse.Name, i.DateStarted, i.DateCompleted, status, i.User.FullName, i.Notes);
+        return new InventoryDetailResponse(i.Id, i.WarehouseId, i.Warehouse.Name, i.DateStarted, i.DateCompleted, status, i.User.FullName, i.Notes, total, checkedCount, discrepancyCount);
     }
 
     public async Task<int> StartAsync(StartInventoryRequest request, int userId)

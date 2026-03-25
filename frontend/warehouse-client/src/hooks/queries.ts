@@ -339,7 +339,10 @@ export const useUpdateInventoryLine = () => {
   return useMutation({
     mutationFn: ({ inventoryId, lineId, actualQty }: { inventoryId: number; lineId: number; actualQty: number }) =>
       api.put(`/inventories/${inventoryId}/lines/${lineId}`, { actualQty }),
-    onSuccess: (_data, vars) => qc.invalidateQueries({ queryKey: ['inventory', vars.inventoryId, 'lines'] })
+    onSuccess: (_data, vars) => {
+      qc.invalidateQueries({ queryKey: ['inventory', vars.inventoryId, 'lines'] });
+      qc.invalidateQueries({ queryKey: ['inventories', vars.inventoryId] });
+    }
   });
 };
 

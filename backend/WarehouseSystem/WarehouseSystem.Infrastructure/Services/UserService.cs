@@ -12,7 +12,7 @@ public class UserService(AppDbContext db, ICurrentUserService currentUser) : IUs
     {
         var q = db.Users.IgnoreQueryFilters().Include(u => u.Role).AsQueryable();
         if (!string.IsNullOrEmpty(role))
-            q = q.Where(u => u.Role.Name.Equals(role, StringComparison.CurrentCultureIgnoreCase));
+            q = q.Where(u => u.Role.Name.ToLower() == role.ToLower());
 
         if (!string.IsNullOrEmpty(search))
         {
@@ -38,8 +38,12 @@ public class UserService(AppDbContext db, ICurrentUserService currentUser) : IUs
 
     public async Task<int> CreateAsync(CreateUserRequest request)
     {
-        var hash = BCrypt.Net.BCrypt.HashPassword(request.Password, 12);
-        var u = new User { Username = request.Username, PasswordHash = hash, FullName = request.FullName, Email = request.Email, RoleId = request.RoleId, Phone = request.Phone };
+        if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Username.ToLower() == request.Username.ToLower()))
+            throw new InvalidOperationException($"Користувач з логіном '{request.Username}' вже існує");
+        if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email.ToLower() == request.Email.ToLower()))
+            throw new InvalidOperationException($"Електронна пошта '{request.Email}' вже використовується");
+
+        var u = new User { Username = request.Username, Password = request.Password, FullName = request.FullName, Email = request.Email, RoleId = request.RoleId, Phone = request.Phone };
         db.Users.Add(u);
         await db.SaveChangesAsync();
         return u.Id;
@@ -47,21 +51,25 @@ public class UserService(AppDbContext db, ICurrentUserService currentUser) : IUs
 
     public async Task RegisterAsync(RegisterRequest request)
     {
+        if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Username.ToLower() == request.Username.ToLower()))
+            throw new InvalidOperationException($"ЛОГІН '{request.Username}' ВЖЕ ЗАЙНЯТИЙ");
+        if (await db.Users.IgnoreQueryFilters().AnyAsync(u => u.Email.ToLower() == request.Email.ToLower()))
+            throw new InvalidOperationException($"EMAIL '{request.Email}' ВЖЕ ЗАРЕЄСТРОВАНИЙ");
+
         var isFirstUser = !await db.Users.IgnoreQueryFilters().AnyAsync();
         var roleName = isFirstUser ? "admin" : "storekeeper";
         var role = await db.Roles.FirstOrDefaultAsync(r => r.Name == roleName)
-            ?? throw new InvalidOperationException($"Role {roleName} not found.");
+            ?? throw new InvalidOperationException($"System failure: Role {roleName} config missing.");
 
-        var hash = BCrypt.Net.BCrypt.HashPassword(request.Password, 12);
         var u = new User
         {
             Username = request.Username,
-            PasswordHash = hash,
+            Password = request.Password,
             FullName = request.FullName,
             Email = request.Email,
             RoleId = role.Id,
             Phone = request.Phone,
-            IsSystem = isFirstUser // Mark first admin as system user
+            IsSystem = isFirstUser 
         };
         db.Users.Add(u);
         await db.SaveChangesAsync();
@@ -88,10 +96,9 @@ public class UserService(AppDbContext db, ICurrentUserService currentUser) : IUs
         var u = await db.Users.IgnoreQueryFilters().FirstOrDefaultAsync(u => u.Id == id)
             ?? throw new KeyNotFoundException($"User {id} not found.");
 
-        if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword, u.PasswordHash))
-            throw new UnauthorizedAccessException("Current password is incorrect.");
-
-        u.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword, 12);
+        if (request.CurrentPassword != u.Password)
+            throw new UnauthorizedAccessException("Поточний пароль невірний");
+        u.Password = request.NewPassword;
         await db.SaveChangesAsync();
     }
 
@@ -117,3 +124,4 @@ public class UserService(AppDbContext db, ICurrentUserService currentUser) : IUs
         await db.SaveChangesAsync();
     }
 }
+

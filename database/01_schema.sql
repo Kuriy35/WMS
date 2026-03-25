@@ -1,5 +1,5 @@
-﻿-- =============================================================================
--- 01_schema.sql  —  Warehouse Management System
+-- =============================================================================
+-- 01_schema.sql  -  Warehouse Management System
 -- PostgreSQL 15+  |  Run on a clean database
 -- =============================================================================
 
@@ -25,12 +25,12 @@ CREATE TABLE role (
 
 -- ---------------------------------------------------------------------------
 -- TABLE 2: app_user
--- Reserved word — must always be quoted.
+-- Reserved word - must always be quoted.
 -- ---------------------------------------------------------------------------
 CREATE TABLE app_user (
     id            SERIAL PRIMARY KEY,
-    username      VARCHAR(50)  UNIQUE NOT NULL,
-    password_hash VARCHAR(255) NOT NULL,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL,
     full_name     VARCHAR(100) NOT NULL,
     email         VARCHAR(100) UNIQUE NOT NULL,
     role_id       INT          NOT NULL REFERENCES role(id) ON DELETE RESTRICT,
@@ -45,7 +45,7 @@ CREATE TABLE app_user (
 -- ---------------------------------------------------------------------------
 CREATE TABLE refresh_token (
     id          SERIAL PRIMARY KEY,
-    user_id     INT          NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,
+    user_id     INT          NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT,
     token_hash  VARCHAR(512) NOT NULL,
     expires_at  TIMESTAMP    NOT NULL,
     is_revoked  BOOLEAN      NOT NULL DEFAULT FALSE,
@@ -86,7 +86,7 @@ CREATE TABLE category (
 );
 
 -- ---------------------------------------------------------------------------
--- TABLE 7: product  (10 fields — no description, no updated_at)
+-- TABLE 7: product  (10 fields - no description, no updated_at)
 -- ---------------------------------------------------------------------------
 CREATE TABLE product (
     id              SERIAL PRIMARY KEY,
@@ -107,9 +107,10 @@ CREATE TABLE product (
 CREATE TABLE batch (
     id               SERIAL PRIMARY KEY,
     product_id       INT           NOT NULL REFERENCES product(id) ON DELETE RESTRICT,
-    purchase_price   DECIMAL(10,2) NOT NULL CHECK (purchase_price > 0),
+    purchase_price   DECIMAL(10,2) NOT NULL CHECK (purchase_price >= 0),
     manufacture_date DATE,
     expiry_date      DATE,
+    reserved_quantity DECIMAL(12,3) NOT NULL DEFAULT 0,
     created_at       TIMESTAMP     NOT NULL DEFAULT NOW()
 );
 
@@ -140,7 +141,7 @@ CREATE TABLE counterparty (
 );
 
 -- ---------------------------------------------------------------------------
--- TABLE 11: document  (10 fields — closed_at replaces completed/cancelled_at)
+-- TABLE 11: document  (10 fields - closed_at replaces completed/cancelled_at)
 -- ---------------------------------------------------------------------------
 CREATE TABLE document (
     id               SERIAL PRIMARY KEY,
@@ -148,10 +149,10 @@ CREATE TABLE document (
     status           document_status NOT NULL DEFAULT 'draft',
     date_created     TIMESTAMP       NOT NULL DEFAULT NOW(),
     closed_at        TIMESTAMP,
-    warehouse_src_id INT REFERENCES warehouse(id),
-    warehouse_dst_id INT REFERENCES warehouse(id),
-    counterparty_id  INT REFERENCES counterparty(id),
-    user_id          INT NOT NULL REFERENCES app_user(id),
+    warehouse_src_id INT REFERENCES warehouse(id) ON DELETE RESTRICT,
+    warehouse_dst_id INT REFERENCES warehouse(id) ON DELETE RESTRICT,
+    counterparty_id  INT REFERENCES counterparty(id) ON DELETE RESTRICT,
+    user_id          INT NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT,
     notes            VARCHAR(300)
 );
 
@@ -183,7 +184,7 @@ CREATE TABLE inventory (
 
 -- ---------------------------------------------------------------------------
 -- TABLE 14: inventory_line
--- discrepancy is a GENERATED column — cannot be set manually.
+-- discrepancy is a GENERATED column - cannot be set manually.
 -- ---------------------------------------------------------------------------
 CREATE TABLE inventory_line (
     id           SERIAL PRIMARY KEY,
@@ -196,7 +197,7 @@ CREATE TABLE inventory_line (
 );
 
 -- ---------------------------------------------------------------------------
--- TABLE 15: log  (standard indexed table — NO partitioning)
+-- TABLE 15: log  (standard indexed table - NO partitioning)
 -- ---------------------------------------------------------------------------
 CREATE TABLE log (
     id          SERIAL PRIMARY KEY,
@@ -210,7 +211,7 @@ CREATE TABLE log (
 );
 
 -- =============================================================================
--- INDEXES  (5 — academic requirement: 3-5 indexes)
+-- INDEXES  (5 - academic requirement: 3-5 indexes)
 -- =============================================================================
 
 -- 1. Composite filter on the most-queried table: document list views
@@ -229,3 +230,4 @@ CREATE INDEX idx_batch_product ON batch(product_id);
 -- 5. Partial index on nullable column: expiring-batch dashboard widget
 --    Only indexes rows that actually have an expiry date (smaller, faster)
 CREATE INDEX idx_batch_expiry ON batch(expiry_date) WHERE expiry_date IS NOT NULL;
+

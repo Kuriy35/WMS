@@ -78,10 +78,16 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
     {
         var w = await db.Warehouses.Include(w => w.Manager).Include(w => w.Cells)
             .FirstOrDefaultAsync(w => w.Id == id) ?? throw new KeyNotFoundException($"Warehouse {id} not found.");
+
+        var cellSummaries = w.Cells.Select(c => {
+            var load = db.Stocks.Where(s => s.CellId == c.Id).Sum(s => (decimal?)s.Quantity * s.Batch.Product.UnitVolume) ?? 0;
+            return new StorageCellSummary(c.Id, c.Name, c.MaxCapacity, c.WarehouseId, load, c.MaxCapacity - load);
+        }).ToList();
+
         return new WarehouseDetailResponse(w.Id, w.Name, w.Address, w.City,
             w.Cells.Sum(c => c.MaxCapacity),
             w.Manager != null ? new ManagerRef(w.Manager.Id, w.Manager.FullName) : null,
-            w.Cells.Select(c => new StorageCellSummary(c.Id, c.Name, c.MaxCapacity, c.WarehouseId)));
+            cellSummaries);
     }
 
     public async Task<int> CreateAsync(WarehouseRequest request)

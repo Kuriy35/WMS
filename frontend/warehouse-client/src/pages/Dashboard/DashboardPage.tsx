@@ -40,8 +40,8 @@ export default function DashboardPage() {
       <div style={{ height: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1.5rem' }}>
         <div className="spinner-lg"></div>
         <div style={{ textAlign: 'center' }}>
-           <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Завантаження панелі...</h2>
-           <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.5rem' }}>Отримання актуальних даних зі складів...</p>
+         <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Завантаження панелі</h2>
+         <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.5rem' }}>Отримання актуальних даних зі складів</p>
         </div>
       </div>
     );
@@ -75,7 +75,17 @@ export default function DashboardPage() {
         <div>
           <h1 className="page-title" style={{ color: '#1e293b' }}>Панель управління</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-             Моніторинг підприємства: <strong>{dashboardData.totalWarehouses} складів</strong> синхронізовано.
+             Моніторинг підприємства: <strong>
+               {dashboardData?.warehouseCount ?? 0} {(() => {
+                 const count = dashboardData?.warehouseCount ?? 0;
+                 const lastDigit = count % 10;
+                 const lastTwoDigits = count % 100;
+                 if (lastTwoDigits >= 11 && lastTwoDigits <= 19) return 'складів';
+                 if (lastDigit === 1) return 'склад';
+                 if (lastDigit >= 2 && lastDigit <= 4) return 'склади';
+                 return 'складів';
+               })()}
+             </strong> синхронізовано
           </p>
         </div>
         
@@ -83,7 +93,7 @@ export default function DashboardPage() {
            <div className="card" style={{ padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '1rem', background: '#fff' }}>
               <Calendar size={18} style={{ color: '#64748b' }} />
               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Системна дата</span>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Поточна дата</span>
                   <div style={{ fontSize: '0.875rem', fontWeight: 700 }}>
                     {(() => { const d = new Date(); return `${d.getDate().toString().padStart(2,'0')} ${months[d.getMonth()]} ${d.getFullYear()}`; })()}
                   </div>
@@ -98,7 +108,13 @@ export default function DashboardPage() {
               <Warehouse size={20} />
            </div>
            <div className="stat-label">Всього складів</div>
-           <div className="stat-value">{dashboardData.totalWarehouses}</div>
+            <div className="stat-value">
+              {(isDashboardFetching && !dashboardData) || dashboardData?.warehouseCount === undefined ? (
+                <div className="animate-pulse" style={{ height: '1.75rem', width: '3rem', backgroundColor: '#e2e8f0', borderRadius: '0.375rem' }} />
+              ) : (
+                dashboardData.warehouseCount
+              )}
+            </div>
         </button>
         
         <button className="card premium-stat" onClick={() => navigate('/products')}>
@@ -106,7 +122,13 @@ export default function DashboardPage() {
               <Package size={20} />
            </div>
            <div className="stat-label">Усього товарів</div>
-           <div className="stat-value">{dashboardData?.totalProducts || 0}</div>
+            <div className="stat-value">
+              {(isDashboardFetching && !dashboardData) || dashboardData?.productCount === undefined ? (
+                <div className="animate-pulse" style={{ height: '1.75rem', width: '3rem', backgroundColor: '#e2e8f0', borderRadius: '0.375rem' }} />
+              ) : (
+                dashboardData.productCount
+              )}
+            </div>
         </button>
 
         <button className="card premium-stat" onClick={() => navigate('/documents')}>
@@ -114,7 +136,13 @@ export default function DashboardPage() {
               <FileText size={20} />
            </div>
            <div className="stat-label">Довідкові документи</div>
-           <div className="stat-value">{dashboardData?.totalDraftDocuments || 0}</div>
+            <div className="stat-value">
+              {(isDashboardFetching && !dashboardData) || dashboardData?.totalDocsCount === undefined ? (
+                <div className="animate-pulse" style={{ height: '1.75rem', width: '3rem', backgroundColor: '#e2e8f0', borderRadius: '0.375rem' }} />
+              ) : (
+                dashboardData.totalDocsCount
+              )}
+            </div>
         </button>
 
         <button className="card premium-stat" onClick={() => navigate('/stock?status=Low')} style={{ borderLeft: '4px solid #ef4444' }}>
@@ -122,7 +150,13 @@ export default function DashboardPage() {
               <ShieldAlert size={20} />
            </div>
            <div className="stat-label">Низький запас</div>
-           <div className="stat-value" style={{ color: '#ef4444' }}>{dashboardData?.lowStockCount || 0}</div>
+            <div className="stat-value" style={{ color: '#ef4444' }}>
+              {isDashboardFetching && !dashboardData ? (
+                <div className="animate-pulse" style={{ height: '1.75rem', width: '3rem', backgroundColor: '#fee2e2', borderRadius: '0.375rem' }} />
+              ) : (
+                dashboardData?.lowStockCount ?? 0
+              )}
+            </div>
         </button>
       </div>
 
@@ -184,7 +218,7 @@ export default function DashboardPage() {
               ) : (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem' }}>
                   <ShieldCheck size={48} style={{ color: '#94a3b8', opacity: 0.2, marginBottom: '1rem' }} />
-                  <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Прострочених товарів не знайдено.</div>
+                   <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Прострочених товарів не знайдено</div>
                 </div>
               )}
             </div>
@@ -247,7 +281,7 @@ export default function DashboardPage() {
               ) : (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem' }}>
                   <CheckCircle2 size={48} style={{ color: '#10b981', opacity: 0.1, marginBottom: '1rem' }} />
-                  <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Товарів з коротким терміном не знайдено.</div>
+                  <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>Товарів з коротким терміном не знайдено</div>
                 </div>
               )}
             </div>
@@ -258,7 +292,6 @@ export default function DashboardPage() {
         <div className="card" style={{ padding: 0 }}>
           <div style={{ padding: '1.25rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                <ShieldAlert size={22} style={{ color: '#ef4444' }} />
                 <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Низький запас</h2>
              </div>
              <button className="btn btn-ghost" style={{ fontSize: '0.75rem' }} onClick={() => navigate('/stock?status=Low')}>Повний перегляд запасів</button>
@@ -275,7 +308,7 @@ export default function DashboardPage() {
                         <th>Назва товару</th>
                         <th>Склад</th>
                         <th>Поточна кількість</th>
-                        <th style={{ textAlign: 'right' }}>Цільовий поріг</th>
+                        <th style={{ textAlign: 'right' }}>Мінімальна кількість</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -306,7 +339,7 @@ export default function DashboardPage() {
             ) : (
               <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
                 <ShieldCheck size={48} style={{ color: '#10b981', opacity: 0.2, marginBottom: '1.5rem' }} />
-                <div className="empty-state-message" style={{ color: '#94a3b8', fontSize: '1rem' }}>Всі рівні запасів оптимальні згідно з цільовими порогами.</div>
+                 <div className="empty-state-message" style={{ color: '#94a3b8', fontSize: '1rem' }}>Всі рівні запасів оптимальні згідно з цільовими порогами</div>
               </div>
             )}
           </div>
@@ -321,9 +354,9 @@ export default function DashboardPage() {
                 <p style={{ fontSize: '0.875rem', color: '#64748b', marginTop: '0.25rem' }}>Моніторинг вільного місця на кожному складі</p>
               </div>
             </div>
-            <div className="chart-wrapper" style={{ flex: 1, minHeight: '380px' }}>
+            <div className="chart-wrapper" style={{ flex: 1, minHeight: '380px', width: '100%', position: 'relative' }}>
               {mounted && (
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minHeight={300} aspect={1.5}>
                   <BarChart data={dashboardData.warehouseLoads || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke="#f1f5f9" strokeDasharray="3 3" />
                   <XAxis dataKey="warehouseName" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
@@ -385,11 +418,6 @@ export default function DashboardPage() {
                                <td>
                                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
                                    <span className={`badge ${s.class}`} style={{ fontSize: '0.65rem', fontWeight: 700 }}>{s.label}</span>
-                                   {d.status.toLowerCase() === 'draft' && d.hasShortage && (
-                                     <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fecaca', fontWeight: 800, fontSize: '0.55rem', padding: '0.1rem 0.4rem', gap: '0.2rem' }}>
-                                        <ShieldAlert size={8} /> ОЧІКУЄ ПОПОВНЕННЯ
-                                     </span>
-                                   )}
                                  </div>
                                </td>
                               <td style={{ textAlign: 'right', color: '#64748b', fontSize: '0.8125rem' }}>
@@ -419,7 +447,7 @@ export default function DashboardPage() {
               ) : (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 1.5rem' }}>
                   <History size={40} style={{ color: '#94a3b8', opacity: 0.1, marginBottom: '1rem' }} />
-                  <div style={{ color: '#94a3b8' }}>Точок даних в інтервалі не виявлено.</div>
+                  <div style={{ color: '#94a3b8' }}>Точок даних в інтервалі не виявлено</div>
                 </div>
               )}
             </div>

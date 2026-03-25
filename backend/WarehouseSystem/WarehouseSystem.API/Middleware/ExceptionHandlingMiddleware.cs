@@ -48,6 +48,26 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
                 code = "DB_BUSINESS_LOGIC_ERROR"
             }));
         }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pgEx && pgEx.SqlState == "23503")
+        {
+            logger.LogWarning(ex, "Foreign key violation: {Message}", pgEx.MessageText);
+            ctx.Response.StatusCode = (int)HttpStatusCode.BadRequest;
+            ctx.Response.ContentType = "application/json";
+
+            string friendlyMessage = "Об'єкт неможливо видалити, оскільки він використовується в інших записах.";
+            if (pgEx.ConstraintName?.Contains("product_category_id_fkey") == true)
+                friendlyMessage = "Неможливо видалити категорію, поки до неї прив'язані товари";
+            else if (pgEx.ConstraintName?.Contains("batch_product_id_fkey") == true)
+                friendlyMessage = "Неможливо видалити товар, до якого прив'язані існуючі партії";
+            else if (pgEx.ConstraintName?.Contains("document_detail_document_id_fkey") == true)
+                friendlyMessage = "Спочатку видаліть всі позиції документа";
+            else if (pgEx.ConstraintName?.Contains("stock_batch_id_fkey") == true)
+                friendlyMessage = "Неможливо видалити партію, яка зараз знаходиться на залишках";
+            else if (pgEx.ConstraintName?.Contains("storage_cell_warehouse_id_fkey") == true)
+                friendlyMessage = "Неможливо видалити склад, поки в ньому є комірки";
+
+            await ctx.Response.WriteAsync(JsonSerializer.Serialize(new { error = friendlyMessage, code = "FK_VIOLATION" }));
+        }
         catch (Exception ex)
         {
             logger.LogError(ex, "Unhandled exception");

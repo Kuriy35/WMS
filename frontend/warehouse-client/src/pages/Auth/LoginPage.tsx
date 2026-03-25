@@ -13,7 +13,6 @@ export default function LoginPage() {
   const setUser  = useAuthStore(s => s.setUser);
   const navigate = useNavigate();
 
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -25,8 +24,8 @@ export default function LoginPage() {
       setUser(meRes.data);
       navigate('/');
     } catch (err: any) {
-      const msg = err?.response?.data?.message ?? err?.response?.data ?? 'Невірні облікові дані. Вхід відхилено.';
-      setError(typeof msg === 'string' ? msg : 'Невірні облікові дані. Вхід відхилено.');
+      const msg = err?.response?.data?.message ?? err?.response?.data ?? 'Невірні дані доступу';
+      setError(typeof msg === 'string' ? msg : 'Невірні дані доступу');
     } finally {
       setLoading(false);
     }
@@ -34,77 +33,68 @@ export default function LoginPage() {
 
   return (
     <div className="login-container">
-      <div className="login-card-wrapper">
-        <div className="login-branding">
-          <h1 className="login-main-title">Доступ до системи WMS</h1>
-          <p className="login-description-text">Введіть свої облікові дані для доступу до панелі логістики</p>
-        </div>
+      <div className="login-main-content">
+        <div className="login-card-wrapper" style={{ maxWidth: '480px', padding: '3.5rem' }}>
+          <div className="login-branding">
+            <h1 className="login-main-title">Вхід в систему</h1>
+            <p className="login-description-text">Автоматизована система управління складськими запасами</p>
+          </div>
 
-        <form onSubmit={handleSubmit} className="login-action-form">
-          <div className="input-field-group">
-            <label className="field-label-text">Ім'я користувача / ID-токен</label>
-            <div className="field-input-container">
+          <form onSubmit={handleSubmit} className="login-action-form">
+            <div className="input-field-group">
+              <label className="field-label-text">Логін</label>
               <input
                 className="field-input-box"
                 type="text"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                placeholder="Введіть свій системний ID"
+                placeholder="Введіть ваш логін"
                 autoComplete="username"
                 required
               />
             </div>
-          </div>
-          
-          <div className="input-field-group">
-            <label className="field-label-text">Пароль доступу</label>
-            <div className="field-input-container">
+            
+            <div className="input-field-group">
+              <label className="field-label-text">Пароль</label>
               <input
                 className="field-input-box"
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="••••••••••••"
+                placeholder="••••••••"
                 autoComplete="current-password"
                 required
               />
             </div>
-          </div>
 
-          {error && (
-            <div className="login-status-error">
-              <span>{error}</span>
-            </div>
-          )}
-
-          <button
-            className="login-action-button"
-            type="submit"
-            disabled={loading}
-          >
-            {loading ? (
-              <div className="flex-center-gap">
-                <div className="auth-spinner"></div>
-                <span>Перевірка...</span>
-              </div>
-            ) : (
-              <div className="flex-center-gap">
-                <span>Увійти до системи</span>
+            {error && (
+              <div className="login-status-error">
+                <span>{error}</span>
               </div>
             )}
-          </button>
-        </form>
 
-        <div className="login-card-footer">
-          <p>Немає облікового запису? 
-            <button onClick={() => navigate('/register')} className="register-redirect-link">
-              Запитати доступ
+            <button className="login-action-button" type="submit" disabled={loading}>
+              {loading ? (
+                <div className="flex-center-gap">
+                  <div className="auth-spinner"></div>
+                  <span>АВТОРИЗАЦІЯ</span>
+                </div>
+              ) : (
+                <div className="flex-center-gap">
+                  <span>УВІЙТИ</span>
+                </div>
+              )}
             </button>
-          </p>
-        </div>
-        
-        <div className="login-system-version">
-          &copy; 2026 Warehouse Systems v3.0.1
+          </form>
+
+          <footer className="login-card-footer">
+            <p style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '1rem' }}>
+              В разі виникнення проблем з доступом, будь ласка, зверніться до вашого системного адміністратора
+            </p>
+            <div className="login-system-version" style={{ marginTop: '2rem', borderTop: '1px solid #f1f5f9', paddingTop: '1.5rem', opacity: 0.6 }}>
+              Ver v3.2.1-stable
+            </div>
+          </footer>
         </div>
       </div>
     </div>

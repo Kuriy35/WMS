@@ -19,11 +19,28 @@ public class DashboardService(AppDbContext db, IReportService reportService) : I
     {
         var today = DateTime.UtcNow.Date;
 
-        var warehouseCount = await db.Warehouses.CountAsync();
-        var productCount = await db.Products.CountAsync();
-
-        // Count documents with "Draft" status (case-insensitive)
-        var draftDocsCount = await db.Documents.CountAsync(d => d.Status == DocumentStatus.Draft);
+        int warehouseCount, productCount, totalDocsCount;
+        if (warehouseId.HasValue)
+        {
+            warehouseCount = 1;
+            productCount = await db.Stocks
+                .Where(s => s.Cell.WarehouseId == warehouseId && s.Quantity > 0 && !s.Batch.Product.IsDeleted)
+                .Select(s => s.Batch.ProductId)
+                .Distinct()
+                .CountAsync();
+            
+            var docsCount = await db.Documents
+                .CountAsync(d => d.WarehouseSrcId == warehouseId || d.WarehouseDstId == warehouseId);
+            var invsCount = await db.Inventories
+                .CountAsync(i => i.WarehouseId == warehouseId);
+            totalDocsCount = docsCount + invsCount;
+        }
+        else
+        {
+            warehouseCount = await db.Warehouses.CountAsync(); // Global filter filters !IsDeleted
+            productCount = await db.Products.CountAsync();     // Global filter filters !IsDeleted
+            totalDocsCount = await db.Documents.CountAsync() + await db.Inventories.CountAsync();
+        }
 
         // Fetch low stock stats - consistent with the definition in ReportService
         var lowStockResult = await reportService.GetLowStockAsync(warehouseId, 1, 100);
@@ -46,10 +63,7 @@ public class DashboardService(AppDbContext db, IReportService reportService) : I
             .Include(d => d.User)
             .OrderByDescending(d => d.DateCreated)
             .Take(5)
-            .Select(d => new RecentDocumentItem(d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(), d.DateCreated, d.User != null ? d.User.FullName : "System",
-                d.Status == DocumentStatus.Draft && d.Details.Any(dd =>
-                    dd.CellSrcId != null &&
-                    db.Stocks.Where(s => s.BatchId == dd.BatchId && s.CellId == dd.CellSrcId).Sum(s => s.Quantity) < dd.Quantity)))
+            .Select(d => new RecentDocumentItem(d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(), d.DateCreated, d.User != null ? d.User.FullName : "System"))
             .ToListAsync();
 
         // Expiring Soon (30 days) and Expired reports
@@ -59,7 +73,7 @@ public class DashboardService(AppDbContext db, IReportService reportService) : I
         return new DashboardSummary(
             warehouseCount,
             productCount,
-            draftDocsCount,
+            totalDocsCount,
             lowStockCount,
             expiringResult.TotalCount,
             expiredResult.TotalCount,

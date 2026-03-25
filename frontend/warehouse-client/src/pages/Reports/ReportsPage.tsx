@@ -99,7 +99,7 @@ export default function ReportsPage() {
         <div>
           <h1 className="page-title" style={{ color: '#1e293b' }}>Звіти</h1>
           <p style={{ color: '#64748b', fontSize: '1rem', marginTop: '0.5rem' }}>
-            Загальна аналітика запасів та рухів товарів.
+            Загальна аналітика запасів та рухів товарів
           </p>
         </div>
 
@@ -111,7 +111,7 @@ export default function ReportsPage() {
             <div style={{ position: 'relative' }}>
               <select
                 className="filter-input"
-                style={{ paddingLeft: '32px', border: '1px solid #e2e8f0' }}
+                style={{ paddingLeft: '11px', border: '1px solid #e2e8f0' }}
                 value={warehouseId}
                 onChange={e => setWarehouseId(e.target.value)}
               >
@@ -214,7 +214,7 @@ export default function ReportsPage() {
               </>
             ) : (
               <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                <p>Записів не знайдено.</p>
+                <p>Записів не знайдено</p>
               </div>
             )}
           </div>
@@ -226,7 +226,7 @@ export default function ReportsPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
                  <div>
                     <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: '#1e293b' }}>Завантаженість комірок</h2>
-                    <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.2rem' }}>Процентне заповнення кожної комірки на складі.</p>
+                    <p style={{ color: '#64748b', fontSize: '0.875rem', marginTop: '0.2rem' }}>Процентне заповнення кожної комірки на складі</p>
                  </div>
               </div>
            </div>
@@ -251,6 +251,7 @@ export default function ReportsPage() {
                     />
                     <Tooltip
                       contentStyle={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: '8px', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)' }}
+                      formatter={(value: number) => [`${value}%`, 'Завантажено']}
                     />
                     <Bar dataKey="utilizationPct" radius={[4, 4, 0, 0]} barSize={40}>
                        {cellUtil.map((entry: any, index: number) => (
@@ -261,12 +262,12 @@ export default function ReportsPage() {
                 </ResponsiveContainer>
               ) : (
                 <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #e2e8f0', borderRadius: '12px' }}>
-                   <p>Записів не знайдено.</p>
+                   <p>Записів не знайдено</p>
                 </div>
               )
             ) : (
               <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #e2e8f0', borderRadius: '12px', background: '#f8fafc' }}>
-                <p style={{ color: '#94a3b8', fontWeight: 600 }}>Виберіть топологію складу для візуалізації щільності.</p>
+                <p style={{ color: '#94a3b8', fontWeight: 600 }}>Виберіть топологію складу для візуалізації щільності</p>
               </div>
             )}
           </div>
@@ -318,7 +319,7 @@ export default function ReportsPage() {
                             </td>
                             <td style={{ textAlign: 'right' }}>
                               <span style={{ fontWeight: 600, color: '#1e293b' }}>
-                                {(b.quantity ?? 0).toLocaleString()} {mapUnit(b.unit)}
+                                {(b.totalQty ?? 0).toLocaleString()} {mapUnit(b.unit)}
                               </span>
                             </td>
                           </tr>
@@ -330,7 +331,7 @@ export default function ReportsPage() {
                 </>
               ) : (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem' }}>
-                  <p>Записів не знайдено.</p>
+                  <p>Записів не знайдено</p>
                 </div>
               )}
             </div>
@@ -394,7 +395,7 @@ export default function ReportsPage() {
                 </>
               ) : (
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4rem 2rem' }}>
-                  <p>Записів не знайдено.</p>
+                  <p>Записів не знайдено</p>
                 </div>
               )}
             </div>
@@ -479,7 +480,7 @@ export default function ReportsPage() {
               </>
             ) : (
               <div className="empty-state-container" style={{ padding: '6rem 2rem', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-                 <p>Записів не знайдено.</p>
+                 <p>Записів не знайдено</p>
               </div>
             )}
           </div>

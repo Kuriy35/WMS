@@ -203,7 +203,7 @@ public class ReportService(AppDbContext db) : IReportService
 
     public async Task<byte[]> ExportStockSummaryCsvAsync(int? warehouseId, string? search = null, int? categoryId = null)
     {
-        var data = await GetStockSummaryAsync(warehouseId, search, categoryId);
+        var data = await GetStockSummaryAsync(warehouseId, search, categoryId, page: 1, pageSize: 1000000);
         var sb = new StringBuilder();
         sb.AppendLine("Product;SKU;Unit;Warehouse;Total Qty;Min Level;Low Stock");
         foreach (var r in data.Items)
@@ -216,7 +216,7 @@ public class ReportService(AppDbContext db) : IReportService
 
     public async Task<byte[]> ExportDocumentHistoryCsvAsync(int? warehouseId, DateTime? from, DateTime? to)
     {
-        var data = await GetDocumentHistoryAsync(warehouseId, from, to);
+        var data = await GetDocumentHistoryAsync(warehouseId, from, to, page: 1, pageSize: 1000000);
         var sb = new StringBuilder();
         sb.AppendLine("ID;Type;Status;Date Created;Closed At;Created By;Total Value;Notes");
         foreach (var r in data.Items)
@@ -241,7 +241,7 @@ public class ReportService(AppDbContext db) : IReportService
 
     public async Task<byte[]> ExportExpiringBatchesCsvAsync(int daysAhead, int? warehouseId = null, string? search = null, int? categoryId = null)
     {
-        var data = await GetExpiringBatchesAsync(daysAhead, warehouseId, search, categoryId);
+        var data = await GetExpiringBatchesAsync(daysAhead, warehouseId, search, categoryId, page: 1, pageSize: 1000000);
         var sb = new StringBuilder();
         sb.AppendLine("Batch ID;Product;SKU;Expiry Date;Days Left;Total Qty");
         foreach (var r in data.Items)
@@ -251,7 +251,7 @@ public class ReportService(AppDbContext db) : IReportService
 
     public async Task<byte[]> ExportExpiredBatchesCsvAsync(int? warehouseId = null, string? search = null, int? categoryId = null)
     {
-        var data = await GetExpiredBatchesReportAsync(warehouseId, search, categoryId);
+        var data = await GetExpiredBatchesReportAsync(warehouseId, search, categoryId, page: 1, pageSize: 1000000);
         var sb = new StringBuilder();
         sb.AppendLine("Batch ID;Product;SKU;Warehouse;Cell;Expiry Date;Quantity");
         foreach (var r in data.Items)
