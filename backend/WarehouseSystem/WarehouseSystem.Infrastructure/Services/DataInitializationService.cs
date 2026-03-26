@@ -10,6 +10,7 @@ using Microsoft.Extensions.Configuration;
 using System.Diagnostics;
 using System.Text.Json.Serialization;
 using System.Globalization;
+using System.Text;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
@@ -40,10 +41,16 @@ public partial class DataInitializationService : IDataInitializationService
     {
         try
         {
+            if (source == "fallback")
+            {
+                var restoreResult = await RestoreFromBackupsAsync();
+                return new { success = true, loaded = restoreResult };
+            }
+
             var (rawProducts, actualSource, apiError) = await FetchExternalProductsAsync(source);
             var (cats, prods) = await ProcessCategoriesAndProductsAsync(rawProducts);
             
-            // Following user's new flow where single API call handles full setup
+            // For live initialization, we also generate some demo data
             var demoResult = await GenerateDemoDataAsync(adminUserId);
 
             return new
@@ -60,7 +67,162 @@ public partial class DataInitializationService : IDataInitializationService
         }
         catch (Exception ex)
         {
-            throw new Exception($"Initial-Data-Load-failed:-{ex.Message}", ex);
+            throw new Exception($"System-Initialization-failed:-{ex.Message}", ex);
+        }
+    }
+
+    private async Task<object> RestoreFromBackupsAsync()
+    {
+        // 1. Clear existing data
+        await ClearDatabaseAsync();
+
+        using var transaction = await _context.Database.BeginTransactionAsync();
+        try {
+            // 2. Disable triggers for THIS session to allow restoring exact state without double-calculations
+            // Setting this inside a transaction ensures all subsequent commands use the SAME connection.
+            await _context.Database.ExecuteSqlRawAsync("SET session_replication_role = 'replica';");
+
+            // Restore using SQL COPY-like approach if possible, or manual parsing
+        var baseDir = Path.Combine(Directory.GetCurrentDirectory(), "..", "WarehouseSystem.Infrastructure", "Data");
+        
+        if (!Directory.Exists(baseDir))
+        {
+             // Fallback for bin execution
+             baseDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "WarehouseSystem.Infrastructure", "Data");
+        }
+
+        if (!Directory.Exists(baseDir))
+            throw new DirectoryNotFoundException($"Backup directory not found. Searched: {baseDir}");
+
+        // Helper to load CSV rows
+        List<string[]> LoadRows(string filename) {
+            var path = Path.Combine(baseDir, filename);
+            if (!File.Exists(path)) 
+                throw new FileNotFoundException($"Required backup file not found: {filename} at {path}");
+            return File.ReadAllLines(path).Skip(1).Select(line => {
+                var parts = new List<string>();
+                bool inQuotes = false;
+                var current = new StringBuilder();
+                foreach (char c in line) {
+                    if (c == '"') inQuotes = !inQuotes;
+                    else if (c == ',' && !inQuotes) {
+                        parts.Add(current.ToString());
+                        current.Clear();
+                    } else current.Append(c);
+                }
+                parts.Add(current.ToString());
+                return parts.ToArray();
+            }).ToList();
+        }
+
+        // Restore Categories
+        var catRows = LoadRows("categories_backup.csv");
+        foreach(var row in catRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO category (id, name, description) VALUES ({int.Parse(row[0])}, {row[1]}, {row[2]})");
+        }
+
+        // Restore Users
+        // id,username,password,full_name,email,role_id,is_deleted,created_at,is_system,phone
+        var userRows = LoadRows("users_backup.csv");
+        foreach(var row in userRows) {
+            if (row[0] == "1") continue; // Skip already existing admin
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO app_user (id, username, password, full_name, email, role_id, is_deleted, created_at, is_system, phone) VALUES ({int.Parse(row[0])}, {row[1]}, {row[2]}, {row[3]}, {row[4]}, {int.Parse(row[5])}, {row[6] == "t"}, {DateTime.Parse(row[7])}, {row[8] == "t"}, {row[9]})");
+        }
+
+        // Restore Products
+        // id,name,sku,barcode,unit,unit_volume,min_stock_level,category_id,description,is_deleted
+        var prodRows = LoadRows("products_backup.csv");
+        foreach(var row in prodRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO product (id, name, sku, barcode, unit, unit_volume, min_stock_level, category_id, description, is_deleted) VALUES ({int.Parse(row[0])}, {row[1]}, {row[2]}, {row[3]}, {row[4]}::product_unit, {decimal.Parse(row[5], CultureInfo.InvariantCulture)}, {decimal.Parse(row[6], CultureInfo.InvariantCulture)}, {int.Parse(row[7])}, {row[8]}, {row[9] == "t"})");
+        }
+
+        // Restore Counterparties
+        // id,name,type,contact_person,phone,email,address,is_deleted,updated_at
+        var cpRows = LoadRows("counterparties_backup.csv");
+        foreach(var row in cpRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO counterparty (id, name, type, contact_person, phone, email, address, is_deleted, updated_at) VALUES ({int.Parse(row[0])}, {row[1]}, {row[2]}::counterparty_type, {row[3]}, {row[4]}, {row[5]}, {row[6]}, {row[7] == "t"}, {DateTime.Parse(row[8])})");
+        }
+
+        // Restore Warehouses
+        // id,name,address,city,manager_id,is_deleted
+        var whRows = LoadRows("warehouses_backup.csv");
+        foreach(var row in whRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO warehouse (id, name, address, city, manager_id, is_deleted) VALUES ({int.Parse(row[0])}, {row[1]}, {row[2]}, {row[3]}, {(string.IsNullOrEmpty(row[4]) ? (int?)null : int.Parse(row[4]))}, {row[5] == "t"})");
+        }
+
+        // Restore Cells
+        // id,warehouse_id,name,max_capacity
+        var cellRows = LoadRows("storage_cells_backup.csv");
+        foreach(var row in cellRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO storage_cell (id, warehouse_id, name, max_capacity) VALUES ({int.Parse(row[0])}, {int.Parse(row[1])}, {row[2]}, {decimal.Parse(row[3], CultureInfo.InvariantCulture)})");
+        }
+
+        // Restore Batches
+        // id,product_id,purchase_price,manufacture_date,expiry_date,reserved_quantity,created_at
+        var batchRows = LoadRows("batches_backup.csv");
+        foreach(var row in batchRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO batch (id, product_id, purchase_price, manufacture_date, expiry_date, reserved_quantity, created_at) VALUES ({int.Parse(row[0])}, {int.Parse(row[1])}, {decimal.Parse(row[2], CultureInfo.InvariantCulture)}, {(string.IsNullOrEmpty(row[3]) ? (DateTime?)null : DateTime.Parse(row[3]))}, {(string.IsNullOrEmpty(row[4]) ? (DateTime?)null : DateTime.Parse(row[4]))}, {decimal.Parse(row[5], CultureInfo.InvariantCulture)}, {DateTime.Parse(row[6])})");
+        }
+
+        // Restore Stocks
+        // batch_id,cell_id,quantity,updated_at
+        var stockRows = LoadRows("stocks_backup.csv");
+        foreach(var row in stockRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO stock (batch_id, cell_id, quantity, updated_at) VALUES ({int.Parse(row[0])}, {int.Parse(row[1])}, {decimal.Parse(row[2], CultureInfo.InvariantCulture)}, {DateTime.Parse(row[3])})");
+        }
+
+        // Restore Documents
+        // id,type,status,date_created,closed_at,warehouse_src_id,warehouse_dst_id,counterparty_id,user_id,notes
+        var docRows = LoadRows("documents_backup.csv");
+        foreach(var row in docRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO document (id, type, status, date_created, closed_at, warehouse_src_id, warehouse_dst_id, counterparty_id, user_id, notes) VALUES ({int.Parse(row[0])}, {row[1]}::document_type, {row[2]}::document_status, {DateTime.Parse(row[3])}, {(string.IsNullOrEmpty(row[4]) ? (DateTime?)null : DateTime.Parse(row[4]))}, {(string.IsNullOrEmpty(row[5]) ? (int?)null : int.Parse(row[5]))}, {(string.IsNullOrEmpty(row[6]) ? (int?)null : int.Parse(row[6]))}, {(string.IsNullOrEmpty(row[7]) ? (int?)null : int.Parse(row[7]))}, {int.Parse(row[8])}, {row[9]})");
+        }
+
+        // Restore Details
+        // id,document_id,batch_id,cell_src_id,cell_dst_id,quantity,price_per_unit
+        var detailRows = LoadRows("details_backup.csv");
+        foreach(var row in detailRows) {
+            await _context.Database.ExecuteSqlInterpolatedAsync(
+                $"INSERT INTO document_detail (id, document_id, batch_id, cell_src_id, cell_dst_id, quantity, price_per_unit) VALUES ({int.Parse(row[0])}, {int.Parse(row[1])}, {int.Parse(row[2])}, {(string.IsNullOrEmpty(row[3]) ? (int?)null : int.Parse(row[3]))}, {(string.IsNullOrEmpty(row[4]) ? (int?)null : int.Parse(row[4]))}, {decimal.Parse(row[5], CultureInfo.InvariantCulture)}, {decimal.Parse(row[6], CultureInfo.InvariantCulture)})");
+        }
+
+            // Sync sequences to avoid future PK violations
+            var tablesToSync = new[] { "app_user", "category", "product", "counterparty", "warehouse", "storage_cell", "batch", "document", "document_detail" };
+            foreach (var table in tablesToSync)
+            {
+                await _context.Database.ExecuteSqlRawAsync($"SELECT setval(pg_get_serial_sequence('\"{table}\"', 'id'), COALESCE(MAX(id), 1)) FROM \"{table}\"");
+            }
+
+            await transaction.CommitAsync();
+
+            return new
+            {
+                success = true,
+                products = prodRows.Count,
+                documents = docRows.Count,
+                batches = batchRows.Count
+            };
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            throw new Exception($"System Initialization failed: {ex.Message}", ex);
+        }
+        finally
+        {
+            // 3. Re-enable triggers (though connection close should handle it)
+            try {
+                await _context.Database.ExecuteSqlRawAsync("SET session_replication_role = 'origin';");
+            } catch { /* ignore if connection already closed */ }
         }
     }
 
@@ -133,7 +295,7 @@ public partial class DataInitializationService : IDataInitializationService
         try
         {
             // Order matters due to FKs
-            var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "product", "category", "storage_cell", "warehouse", "counterparty" };
+            var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "product", "category", "storage_cell", "warehouse", "counterparty", "refresh_token" };
             var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
             await _context.Database.ExecuteSqlRawAsync(truncateSql);
 
@@ -151,7 +313,7 @@ public partial class DataInitializationService : IDataInitializationService
     private async Task ClearDynamicDataAsync()
     {
         // Order matters due to FKs
-        var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "storage_cell", "warehouse", "counterparty", "refresh_token" };
+        var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "storage_cell", "warehouse", "counterparty", "refresh_token" };
         var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
         await _context.Database.ExecuteSqlRawAsync(truncateSql);
 
@@ -839,7 +1001,7 @@ public partial class DataInitializationService : IDataInitializationService
 
         var usersToCreate = new List<User>
         {
-            new User { Username = "admin", Password = "admin123", FullName = "Олександр Адмін", Email = "admin@example.ua", RoleId = roleMap["admin"] },
+            new User { Username = "admin", Password = "admin123", FullName = "Юрій Курій", Email = "admin@example.ua", RoleId = roleMap["admin"] },
             new User { Username = "admin2", Password = "admin123", FullName = "Вікторія Головна", Email = "admin2@example.ua", RoleId = roleMap["admin"] },
             new User { Username = "acc1", Password = "acc123", FullName = "Олена Бухгалтер", Email = "acc1@example.ua", RoleId = roleMap["accountant"] },
             new User { Username = "acc2", Password = "acc123", FullName = "Михайло Рахуба", Email = "acc2@example.ua", RoleId = roleMap["accountant"] },

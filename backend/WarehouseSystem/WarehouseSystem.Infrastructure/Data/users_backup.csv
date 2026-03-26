@@ -1,0 +1,5 @@
+id,username,password,full_name,email,role_id,is_deleted,created_at,is_system,phone
+1,admin,admin123,Юрій Курій,admin@example.ua,1,f,2026-03-24 20:16:23.327758,f,""
+69,manager1,pass123,Олена Менеджер,olena@warehouse.ua,3,f,2026-03-24 21:16:23.327758,f,"+380502223344"
+70,store1,pass123,Петро Комірник,petro@warehouse.ua,3,f,2026-03-24 21:16:23.327758,f,"+380503334455"
+71,acc1,pass123,Микола Бухгалтер,mikola@warehouse.ua,2,f,2026-03-24 21:16:23.327758,f,"+380504445566"

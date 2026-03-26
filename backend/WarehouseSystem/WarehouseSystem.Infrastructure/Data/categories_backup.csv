@@ -1,0 +1,96 @@
+id,name,description
+1,Canned Meat,Automatically loaded category: Canned Meat
+2,Salad Dressing & Mayonnaise,Automatically loaded category: Salad Dressing & Mayonnaise
+3,"Seasoning Mixes, Salts, Marinades & Tenderizers","Automatically loaded category: Seasoning Mixes, Salts, Marinades & Tenderizers"
+4,Cheese,Automatically loaded category: Cheese
+5,Prepared Subs & Sandwiches,Automatically loaded category: Prepared Subs & Sandwiches
+6,Other Snacks,Automatically loaded category: Other Snacks
+7,Pizza,Automatically loaded category: Pizza
+8,Dips & Salsa,Automatically loaded category: Dips & Salsa
+9,Butter & Spread,Automatically loaded category: Butter & Spread
+10,Crackers & Biscotti,Automatically loaded category: Crackers & Biscotti
+11,"Bacon, Sausages & Ribs","Automatically loaded category: Bacon, Sausages & Ribs"
+12,"Popcorn, Peanuts, Seeds & Related Snacks","Automatically loaded category: Popcorn, Peanuts, Seeds & Related Snacks"
+13,Other Meats,Automatically loaded category: Other Meats
+14,Other Deli,Automatically loaded category: Other Deli
+15,Vegetarian Frozen Meats,Automatically loaded category: Vegetarian Frozen Meats
+16,"Pickles, Olives, Peppers & Relishes","Automatically loaded category: Pickles, Olives, Peppers & Relishes"
+17,"Sausages, Hotdogs & Brats","Automatically loaded category: Sausages, Hotdogs & Brats"
+18,Frozen Appetizers & Hors D'oeuvres,Automatically loaded category: Frozen Appetizers & Hors D'oeuvres
+19,Canned & Bottled Beans,Automatically loaded category: Canned & Bottled Beans
+20,Pre,Automatically loaded category: Pre
+21,Frozen Dinners & Entrees,Automatically loaded category: Frozen Dinners & Entrees
+22,Frozen Patties and Burgers,Automatically loaded category: Frozen Patties and Burgers
+23,"Ketchup, Mustard, BBQ & Cheese Sauce","Automatically loaded category: Ketchup, Mustard, BBQ & Cheese Sauce"
+24,Prepared Pasta & Pizza Sauces,Automatically loaded category: Prepared Pasta & Pizza Sauces
+25,"Frozen Breakfast Sandwiches, Biscuits & Meals","Automatically loaded category: Frozen Breakfast Sandwiches, Biscuits & Meals"
+26,Flavored Snack Crackers,Automatically loaded category: Flavored Snack Crackers
+27,Vegetable and Lentil Mixes,Automatically loaded category: Vegetable and Lentil Mixes
+28,Crusts & Dough,Automatically loaded category: Crusts & Dough
+29,Prepared Wraps and Burittos,Automatically loaded category: Prepared Wraps and Burittos
+30,Bread & Muffin Mixes,Automatically loaded category: Bread & Muffin Mixes
+31,Breads & Buns,Automatically loaded category: Breads & Buns
+32,Lunch Snacks & Combinations,Automatically loaded category: Lunch Snacks & Combinations
+33,Savoury Bakery Products,Automatically loaded category: Savoury Bakery Products
+34,Frozen Bread & Dough,Automatically loaded category: Frozen Bread & Dough
+35,"Chips, Pretzels & Snacks","Automatically loaded category: Chips, Pretzels & Snacks"
+36,"Frozen Poultry, Chicken & Turkey","Automatically loaded category: Frozen Poultry, Chicken & Turkey"
+37,"Fruit & Vegetable Juice, Nectars & Fruit Drinks","Automatically loaded category: Fruit & Vegetable Juice, Nectars & Fruit Drinks"
+38,Canned Fruit,Automatically loaded category: Canned Fruit
+39,Candy,Automatically loaded category: Candy
+40,Frozen Fish & Seafood,Automatically loaded category: Frozen Fish & Seafood
+41,Tomatoes,Automatically loaded category: Tomatoes
+42,"Oriental, Mexican & Ethnic Sauces","Automatically loaded category: Oriental, Mexican & Ethnic Sauces"
+43,Other Drinks,Automatically loaded category: Other Drinks
+44,Other Cooking Sauces,Automatically loaded category: Other Cooking Sauces
+45,Soda,Automatically loaded category: Soda
+46,Other Grains & Seeds,Automatically loaded category: Other Grains & Seeds
+47,"Cakes, Cupcakes, Snack Cakes","Automatically loaded category: Cakes, Cupcakes, Snack Cakes"
+48,Frozen Prepared Sides,Automatically loaded category: Frozen Prepared Sides
+49,"Croissants, Sweet Rolls, Muffins & Other Pastries","Automatically loaded category: Croissants, Sweet Rolls, Muffins & Other Pastries"
+50,Puddings & Custards,Automatically loaded category: Puddings & Custards
+51,"Entrees, Sides & Small Meals","Automatically loaded category: Entrees, Sides & Small Meals"
+52,Pasta by Shape & Type,Automatically loaded category: Pasta by Shape & Type
+53,Pasta Dinners,Automatically loaded category: Pasta Dinners
+54,Wholesome Snacks,Automatically loaded category: Wholesome Snacks
+55,"Gelatin, Gels, Pectins & Desserts","Automatically loaded category: Gelatin, Gels, Pectins & Desserts"
+56,Cookies & Biscuits,Automatically loaded category: Cookies & Biscuits
+57,Canned Seafood,Automatically loaded category: Canned Seafood
+58,"Snack, Energy & Granola Bars","Automatically loaded category: Snack, Energy & Granola Bars"
+59,"Pepperoni, Salami & Cold Cuts","Automatically loaded category: Pepperoni, Salami & Cold Cuts"
+60,Chocolate,Automatically loaded category: Chocolate
+61,Deli Salads,Automatically loaded category: Deli Salads
+62,Coffee,Automatically loaded category: Coffee
+63,Milk Additives,Automatically loaded category: Milk Additives
+64,Baking Decorations & Dessert Toppings,Automatically loaded category: Baking Decorations & Dessert Toppings
+65,Plant Based Water,Automatically loaded category: Plant Based Water
+66,Cereal,Automatically loaded category: Cereal
+67,Yogurt,Automatically loaded category: Yogurt
+68,Ice Cream & Frozen Yogurt,Automatically loaded category: Ice Cream & Frozen Yogurt
+69,Plant Based Milk,Automatically loaded category: Plant Based Milk
+70,"Energy, Protein & Muscle Recovery Drinks","Automatically loaded category: Energy, Protein & Muscle Recovery Drinks"
+71,Syrups & Molasses,Automatically loaded category: Syrups & Molasses
+72,Milk,Automatically loaded category: Milk
+73,Powdered Drinks,Automatically loaded category: Powdered Drinks
+74,Other Frozen Desserts,Automatically loaded category: Other Frozen Desserts
+75,"French Fries, Potatoes & Onion Rings","Automatically loaded category: French Fries, Potatoes & Onion Rings"
+76,Flours & Corn Meal,Automatically loaded category: Flours & Corn Meal
+77,Cooked & Prepared,Automatically loaded category: Cooked & Prepared
+78,Stuffing,Automatically loaded category: Stuffing
+79,Frozen Vegetables,Automatically loaded category: Frozen Vegetables
+80,Other Soups,Automatically loaded category: Other Soups
+81,Canned Soup,Automatically loaded category: Canned Soup
+82,Canned Condensed Soup,Automatically loaded category: Canned Condensed Soup
+83,Processed Cereal Products,Automatically loaded category: Processed Cereal Products
+84,Breakfast Drinks,Automatically loaded category: Breakfast Drinks
+85,Sport Drinks,Automatically loaded category: Sport Drinks
+86,Canned Vegetables,Automatically loaded category: Canned Vegetables
+87,Sauces,Automatically loaded category: Sauces
+88,Fish & Seafood,Automatically loaded category: Fish & Seafood
+89,Chili & Stew,Automatically loaded category: Chili & Stew
+90,Canned Tuna,Automatically loaded category: Canned Tuna
+91,Sushi,Automatically loaded category: Sushi
+92,All Noodles,Automatically loaded category: All Noodles
+93,Aquatic Invertebrates,Automatically loaded category: Aquatic Invertebrates
+94,Herbs & Spices,Automatically loaded category: Herbs & Spices
+95,Mexican Dinner Mixes,Automatically loaded category: Mexican Dinner Mixes

@@ -1,5 +1,5 @@
 Username,Password,FullName,Email,Role,Phone
-admin,Admin123!,Олександр Адмін,admin@warehouse.ua,admin,+380501112233
+admin,Admin123!,Юрій Курій,admin@warehouse.ua,admin,+380501112233
 manager1,Pass123!,Олена Менеджер,olena@warehouse.ua,accountant,+380502223344
 store1,Pass123!,Петро Комірник,petro@warehouse.ua,storekeeper,+380503334455
 acc1,Pass123!,Микола Бухгалтер,mikola@warehouse.ua,accountant,+380504445566

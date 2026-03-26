@@ -9,7 +9,7 @@ INSERT INTO role (name, description) VALUES
 INSERT INTO app_user (username, password, full_name, email, role_id, is_system) VALUES
     ('admin',
      'admin123',
-     'Іван Адміністратор',
+     'Юрій Курій',
      'admin@wms.com',
      (SELECT id FROM role WHERE name = 'admin'),
      TRUE),

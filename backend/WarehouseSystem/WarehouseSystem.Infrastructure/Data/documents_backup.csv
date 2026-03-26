@@ -1,0 +1,86 @@
+id,type,status,date_created,closed_at,warehouse_src_id,warehouse_dst_id,counterparty_id,user_id,notes
+85,transfer,draft,2026-03-26 20:32:52.882366,,3,2,,1,
+1,inbound,completed,2026-01-18 19:19:19.551195,2026-03-26 19:19:19.827935,,5,15,1,Auto-generated inbound 08a4
+2,inbound,completed,2026-01-12 19:19:19.840974,2026-03-26 19:19:19.895739,,2,25,1,Auto-generated inbound 7eca
+3,inbound,completed,2026-03-24 19:19:19.900893,2026-03-26 19:19:19.927161,,3,17,1,Auto-generated inbound 0347
+4,inbound,completed,2026-01-15 19:19:19.929327,2026-03-26 19:19:19.952337,,2,29,1,Auto-generated inbound 65cb
+5,inbound,completed,2026-01-11 19:19:19.955555,2026-03-26 19:19:19.997076,,3,27,1,Auto-generated inbound ac79
+6,inbound,completed,2026-01-10 19:19:20.000673,2026-03-26 19:19:20.036446,,3,23,1,Auto-generated inbound 5584
+7,inbound,completed,2026-03-05 19:19:20.039863,2026-03-26 19:19:20.162866,,5,10,1,Auto-generated inbound c0c9
+8,inbound,completed,2026-03-04 19:19:20.169188,2026-03-26 19:19:20.249937,,1,25,1,Auto-generated inbound 7939
+9,inbound,completed,2026-02-25 19:19:20.254476,2026-03-26 19:19:20.333193,,5,5,1,Auto-generated inbound 2d68
+10,inbound,completed,2026-01-15 19:19:20.338222,2026-03-26 19:19:20.402727,,3,22,1,Auto-generated inbound b5c5
+11,inbound,completed,2025-12-31 19:19:20.407022,2026-03-26 19:19:20.508009,,3,10,1,Auto-generated inbound 3c2c
+12,inbound,completed,2026-01-16 19:19:20.513275,2026-03-26 19:19:20.547246,,3,21,1,Auto-generated inbound eb96
+13,inbound,completed,2026-01-09 19:19:20.553254,2026-03-26 19:19:20.785309,,5,20,1,Auto-generated inbound eea5
+14,inbound,completed,2026-03-13 19:19:20.795423,2026-03-26 19:19:21.11154,,1,22,1,Auto-generated inbound f522
+15,inbound,completed,2026-03-12 19:19:21.117779,2026-03-26 19:19:21.158964,,2,15,1,Auto-generated inbound 34f2
+16,inbound,completed,2026-03-23 19:19:21.161786,2026-03-26 19:19:21.220045,,1,6,1,Auto-generated inbound ada6
+17,inbound,completed,2026-01-03 19:19:21.224417,2026-03-26 19:19:21.30872,,3,21,1,Auto-generated inbound a399
+18,inbound,completed,2026-02-11 19:19:21.312715,2026-03-26 19:19:21.407878,,4,1,1,Auto-generated inbound f69e
+19,inbound,completed,2026-01-25 19:19:21.412649,2026-03-26 19:19:21.50287,,4,11,1,Auto-generated inbound ecd5
+20,inbound,completed,2026-01-02 19:19:21.507047,2026-03-26 19:19:21.547638,,3,8,1,Auto-generated inbound 7ed9
+21,inbound,completed,2026-01-09 19:19:21.551694,2026-03-26 19:19:21.659058,,1,20,1,Auto-generated inbound 652e
+22,inbound,completed,2026-01-30 19:19:21.663698,2026-03-26 19:19:21.792423,,2,10,1,Auto-generated inbound 9f58
+23,inbound,completed,2026-01-01 19:19:21.798284,2026-03-26 19:19:21.906099,,4,26,1,Auto-generated inbound bb33
+24,inbound,completed,2026-01-23 19:19:21.9116,2026-03-26 19:19:21.972965,,5,12,1,Auto-generated inbound caec
+25,inbound,completed,2026-02-02 19:19:21.978773,2026-03-26 19:19:22.035856,,3,9,1,Auto-generated inbound 0488
+26,inbound,completed,2026-01-05 19:19:22.039377,2026-03-26 19:19:22.13145,,3,15,1,Auto-generated inbound f536
+27,inbound,completed,2026-02-20 19:19:22.136438,2026-03-26 19:19:22.237635,,1,6,1,Auto-generated inbound e1ef
+28,inbound,completed,2026-02-21 19:19:22.242723,2026-03-26 19:19:22.300522,,1,8,1,Auto-generated inbound d43f
+29,inbound,completed,2026-02-25 19:19:22.304539,2026-03-26 19:19:22.367748,,2,16,1,Auto-generated inbound 0e0b
+30,inbound,completed,2026-01-04 19:19:22.371526,2026-03-26 19:19:22.464667,,2,30,1,Auto-generated inbound 1996
+31,inbound,completed,2026-02-22 19:19:22.471929,2026-03-26 19:19:22.58832,,1,5,1,Auto-generated inbound bb09
+32,inbound,completed,2026-01-05 19:19:22.592673,2026-03-26 19:19:22.685522,,5,17,1,Auto-generated inbound c2b5
+33,inbound,completed,2026-02-10 19:19:22.689333,2026-03-26 19:19:22.761091,,3,29,1,Auto-generated inbound f6c5
+34,inbound,completed,2026-02-25 19:19:22.763976,2026-03-26 19:19:22.789062,,3,14,1,Auto-generated inbound e113
+35,inbound,completed,2026-01-01 19:19:22.79107,2026-03-26 19:19:22.816409,,4,20,1,Auto-generated inbound b65f
+36,inbound,completed,2026-02-27 19:19:22.81881,2026-03-26 19:19:22.850313,,1,7,1,Auto-generated inbound 72e1
+37,inbound,completed,2026-01-01 19:19:22.853264,2026-03-26 19:19:22.90019,,5,16,1,Auto-generated inbound 4431
+38,inbound,completed,2026-02-10 19:19:22.903784,2026-03-26 19:19:22.945478,,4,3,1,Auto-generated inbound 88e4
+39,inbound,completed,2026-01-04 19:19:22.948522,2026-03-26 19:19:22.968804,,4,8,1,Auto-generated inbound fffa
+40,inbound,completed,2026-01-14 19:19:22.970448,2026-03-26 19:19:22.990711,,5,15,1,Auto-generated inbound 0606
+41,outbound,completed,2026-02-18 19:19:23.015377,2026-03-26 19:19:23.067823,2,,49,1,Auto-generated outbound 6abc
+42,outbound,completed,2026-03-23 19:19:23.074657,2026-03-26 19:19:23.088572,1,,50,1,Auto-generated outbound 2529
+43,outbound,completed,2026-02-13 19:19:23.092735,2026-03-26 19:19:23.108648,4,,38,1,Auto-generated outbound 1e79
+44,outbound,completed,2026-02-17 19:19:23.113605,2026-03-26 19:19:23.127795,2,,46,1,Auto-generated outbound 962e
+45,outbound,completed,2026-03-19 19:19:23.131914,2026-03-26 19:19:23.143995,5,,44,1,Auto-generated outbound c6b2
+46,outbound,completed,2026-03-23 19:19:23.148426,2026-03-26 19:19:23.164657,2,,34,1,Auto-generated outbound f199
+47,outbound,completed,2026-03-11 19:19:23.169579,2026-03-26 19:19:23.181836,4,,38,1,Auto-generated outbound 45d1
+48,outbound,completed,2026-02-16 19:19:23.186003,2026-03-26 19:19:23.204002,4,,33,1,Auto-generated outbound 16fa
+49,outbound,completed,2026-02-23 19:19:23.209302,2026-03-26 19:19:23.228567,2,,47,1,Auto-generated outbound ef77
+50,outbound,completed,2026-02-23 19:19:23.233782,2026-03-26 19:19:23.247555,2,,48,1,Auto-generated outbound 744b
+51,outbound,completed,2026-03-12 19:19:23.253378,2026-03-26 19:19:23.267767,1,,32,1,Auto-generated outbound f4cb
+52,outbound,completed,2026-02-10 19:19:23.27413,2026-03-26 19:19:23.297006,3,,42,1,Auto-generated outbound 1c31
+53,outbound,completed,2026-03-07 19:19:23.301705,2026-03-26 19:19:23.315679,1,,49,1,Auto-generated outbound 589c
+54,outbound,completed,2026-03-19 19:19:23.319644,2026-03-26 19:19:23.334806,1,,34,1,Auto-generated outbound c6f9
+55,outbound,completed,2026-02-23 19:19:23.339496,2026-03-26 19:19:23.352583,5,,45,1,Auto-generated outbound 9c2d
+56,outbound,completed,2026-02-21 19:19:23.36781,2026-03-26 19:19:23.400052,2,,47,1,Auto-generated outbound de75
+57,outbound,completed,2026-02-16 19:19:23.406127,2026-03-26 19:19:23.416612,5,,42,1,Auto-generated outbound dcc9
+58,outbound,completed,2026-03-09 19:19:23.4349,2026-03-26 19:19:23.518933,2,,37,1,Auto-generated outbound 6b9c
+59,outbound,completed,2026-03-22 19:19:23.557082,2026-03-26 19:19:23.696472,5,,33,1,Auto-generated outbound 4b08
+60,outbound,completed,2026-03-17 19:19:23.728547,2026-03-26 19:19:23.769892,2,,47,1,Auto-generated outbound 9bc5
+61,outbound,completed,2026-02-14 19:19:23.775589,2026-03-26 19:19:23.791713,4,,40,1,Auto-generated outbound fd9f
+62,outbound,completed,2026-03-05 19:19:23.796025,2026-03-26 19:19:23.807505,2,,32,1,Auto-generated outbound 1d17
+63,outbound,completed,2026-03-21 19:19:23.811592,2026-03-26 19:19:23.828595,4,,40,1,Auto-generated outbound 4ff5
+64,outbound,completed,2026-03-12 19:19:23.832965,2026-03-26 19:19:23.850135,1,,47,1,Auto-generated outbound 5287
+65,outbound,completed,2026-02-11 19:19:23.855935,2026-03-26 19:19:23.870331,1,,35,1,Auto-generated outbound fd2a
+66,transfer,completed,2026-03-23 19:19:23.902105,2026-03-26 19:19:23.943357,1,5,,1,Auto-generated transfer 3653
+67,transfer,completed,2026-03-19 19:19:23.950239,2026-03-26 19:19:23.968775,3,1,,1,Auto-generated transfer 92d4
+84,write_off,completed,2026-03-26 19:28:18.898246,2026-03-26 19:28:34.509786,2,,,1,DMG: Пошкодження
+68,transfer,completed,2026-02-18 19:19:23.975916,2026-03-26 19:19:23.98783,2,4,,1,Auto-generated transfer 3f6a
+69,transfer,completed,2026-03-06 19:19:23.993498,2026-03-26 19:19:24.00928,1,5,,1,Auto-generated transfer 0d97
+70,transfer,completed,2026-02-22 19:19:24.017721,2026-03-26 19:19:24.033116,3,2,,1,Auto-generated transfer ec14
+71,transfer,completed,2026-03-22 19:19:24.038886,2026-03-26 19:19:24.051757,2,1,,1,Auto-generated transfer 9840
+72,transfer,completed,2026-03-22 19:19:24.056641,2026-03-26 19:19:24.079835,3,5,,1,Auto-generated transfer 0a7f
+73,transfer,completed,2026-02-12 19:19:24.097762,2026-03-26 19:19:24.109944,2,4,,1,Auto-generated transfer 43c1
+74,write_off,completed,2026-03-21 19:19:24.123943,2026-03-26 19:19:24.134606,1,,,1,EXP: Прострочення
+75,write_off,completed,2026-03-20 19:19:24.137427,2026-03-26 19:19:24.146468,1,,,1,EXP: Прострочення
+76,write_off,completed,2026-03-21 19:19:24.157384,2026-03-26 19:19:24.168074,5,,,1,DMG: Пошкодження
+77,write_off,completed,2026-03-13 19:19:24.171453,2026-03-26 19:19:24.181913,1,,,1,INV: Інвентаризація
+78,write_off,completed,2026-03-21 19:19:24.185879,2026-03-26 19:19:24.198717,2,,,1,DEF: Брак
+79,inbound,draft,2026-03-26 19:19:24.200876,,,1,15,1,Draft inbound e308
+80,inbound,draft,2026-03-26 19:19:24.211499,,,3,10,1,Draft inbound d5f3
+81,inbound,draft,2026-03-26 19:19:24.220886,,,1,23,1,Draft inbound 2d8d
+82,inbound,draft,2026-03-26 19:19:24.230234,,,1,21,1,Draft inbound 0f9a
+83,inbound,draft,2026-03-26 19:19:24.240145,,,4,17,1,Draft inbound 5e0d
