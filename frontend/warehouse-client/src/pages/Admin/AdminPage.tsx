@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useUsers, useRoles, useCreateUser, useDeleteUser, useUpdateUser } from '../../hooks/queries';
 import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
@@ -14,12 +14,6 @@ import TableFooter from '../../components/TableFooter';
 import TableSkeleton from '../../components/TableSkeleton';
 import { extractError } from '../../utils/formatters';
 
-interface InitStatus {
-  currentStage: string;
-  completedStages: string[];
-  technicalLogs: string[];
-  isRunning: boolean;
-}
 
 export default function AdminPage() {
   const { user: currentUser } = useAuthStore();
@@ -105,46 +99,33 @@ export default function AdminPage() {
   };
 
   const [initLoading, setInitLoading] = useState(false);
-  const [initStatus, setInitStatus] = useState<InitStatus | null>(null);
-  const terminalContainerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    let interval: any;
-    if (initLoading) {
-      interval = setInterval(async () => {
-        try {
-          const res = await api.get('/admin/init-status');
-          setInitStatus(res.data);
-          if (!res.data.isRunning && initLoading) {
-            setInitLoading(false);
-            setInitStatus(null);
-            toast.success('Ініціалізація даних завершена', { id: 'admin-action' });
-            clearInterval(interval);
-          }
-        } catch (_e) {}
-      }, 800);
-    }
-    return () => clearInterval(interval);
-  }, [initLoading]);
 
   const handleInitialize = async (source: string | null) => {
     const msg = source === 'clear' 
       ? 'Ви впевнені, що хочете ОЧИСТИТИ БД? Це видалить всі документи та товари, але збереже користувачів.'
-      : 'CRITICAL WARNING: This will purge the entire database and reset environmental parameters. This action is irreversible. Proceed with initialization?';
+      : 'УВАГА: Це призведе до повного скидання бази даних та повторної ініціалізації. Продовжити?';
     if (!confirm(msg)) return;
+    
     setInitLoading(true);
-    setInitStatus(null);
     try {
       if (source === 'clear') {
         await api.post('/admin/clear-db');
+        toast.success('Базу даних успішно очищено', { id: 'admin-action' });
       } else {
         const loadParams = source ? `?source=${source}` : '';
-        await api.post(`/admin/load-initial-data${loadParams}`);
-        await api.post('/admin/generate-demo-data');
+        const resInit = await api.post(`/admin/load-initial-data${loadParams}`);
+        
+        const productsCount = resInit.data?.loaded?.products || 0;
+
+        toast.success(`Систему успішно ініціалізовано! Завантажено ${productsCount} товарів та налаштовано інші таблиці`, { 
+          id: 'admin-action',
+          duration: 5000 
+        });
       }
-      toast.success(source === 'clear' ? 'Базу даних очищено' : 'Запущено процес скидання системи', { id: 'admin-action' });
     } catch (err: any) {
-      toast.error(extractError(err, 'Помилка операції'), { id: 'admin-action' });
+      toast.error(extractError(err, 'Помилка ініціалізації'), { id: 'admin-action' });
+    } finally {
       setInitLoading(false);
     }
   };
@@ -159,11 +140,6 @@ export default function AdminPage() {
     }
   };
 
-  useEffect(() => {
-    if (terminalContainerRef.current) {
-      terminalContainerRef.current.scrollTop = terminalContainerRef.current.scrollHeight;
-    }
-  }, [initStatus?.technicalLogs?.length]);
 
   if (error) {
     return (

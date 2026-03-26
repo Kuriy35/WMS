@@ -1,9 +1,10 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect } from 'react';
 import { useInventory, useInventoryLines, useUpdateInventoryLine, useCompleteInventory, useCancelInventory } from '../../hooks/queries';
+import { useAuthStore } from '../../stores/authStore';
 import toast from 'react-hot-toast';
 import { 
-  ArrowLeft, CheckCircle2, Check 
+  ArrowLeft, Check 
 } from 'lucide-react';
 import TableFooter from '../../components/TableFooter';
 import { format } from 'date-fns';
@@ -13,6 +14,7 @@ export default function InventoryDetailPage() {
   const { id } = useParams<{ id: string }>();
   const invId = Number(id);
   const navigate = useNavigate();
+  const user = useAuthStore(s => s.user);
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
@@ -33,7 +35,8 @@ export default function InventoryDetailPage() {
     }
   }, [linesData]);
 
-  const isEditable = inv?.status?.toLowerCase() === 'in_progress' || inv?.status?.toLowerCase() === 'inprogress';
+  const isOwned = user?.role !== 'storekeeper' || user?.warehouseIds?.includes(inv?.warehouseId || 0);
+  const isEditable = (inv?.status?.toLowerCase() === 'in_progress' || inv?.status?.toLowerCase() === 'inprogress') && isOwned;
   const totalCount = linesData?.totalCount || 0;
 
   const handleComplete = async () => {
@@ -141,7 +144,7 @@ export default function InventoryDetailPage() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: '0.75rem' }}>
-          {isEditable && (
+          {isEditable && user?.role !== 'accountant' && (
             <>
               <button className="btn btn-primary" onClick={handleComplete} disabled={complete.isPending} style={{ height: '32px', padding: '0 1rem', fontWeight: 800, fontSize: '0.75rem' }}>
                 Завершити перевірку
@@ -150,6 +153,11 @@ export default function InventoryDetailPage() {
                 Скасувати сесію
               </button>
             </>
+          )}
+          {!isOwned && (
+            <span style={{ fontSize: '0.75rem', fontWeight: 800, color: '#ef4444', border: '1px solid #fee2e2', padding: '0.4rem 0.8rem', borderRadius: '6px' }}>
+              ТІЛЬКИ ДЛЯ ЧИТАННЯ (ЧУЖИЙ СКЛАД)
+            </span>
           )}
         </div>
       </div>
@@ -228,7 +236,7 @@ export default function InventoryDetailPage() {
                                      height: '26px', width: '55px', fontWeight: 900, fontSize: '0.75rem', textAlign: 'center', borderRadius: '4px', padding: '0',
                                      background: isEditable ? '#fff' : '#f8fafc', border: isModified ? '1px solid #2563eb' : '1px solid #e2e8f0'
                                    }}
-                                   type="number" min="0" disabled={!isEditable} 
+                                   type="number" min="0" disabled={!isEditable || user?.role === 'accountant'} 
                                    value={editing[l.id] ?? (l.actualQty ?? '')}
                                    onChange={e => setEditing(prev => ({ ...prev, [l.id]: e.target.value }))}
                                  />

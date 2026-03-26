@@ -27,4 +27,17 @@ public class CurrentUserService(IHttpContextAccessor accessor) : ICurrentUserSer
 
     public string? Role =>
         User?.FindFirst(ClaimTypes.Role)?.Value;
+
+    public IEnumerable<int>? WarehouseIds
+    {
+        get
+        {
+            var claims = User?.FindAll("wid");
+            if (claims == null) return null;
+            return claims.Select(c => int.TryParse(c.Value, out var id) ? id : (int?)null)
+                         .Where(id => id.HasValue)
+                         .Select(id => id!.Value)
+                         .ToList();
+        }
+    }
 }

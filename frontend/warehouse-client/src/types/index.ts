@@ -1,6 +1,6 @@
 // Auth
 export interface LoginRequest { username: string; password: string; }
-export interface CurrentUserResponse { id: number; username: string; fullName: string; email: string; role: string; isActive: boolean; }
+export interface CurrentUserResponse { id: number; username: string; fullName: string; email: string; role: string; isSystem: boolean; phone: string | null; warehouseIds: number[] | null; }
 
 // Pagination helper
 export interface PagedResult<T> { 
@@ -32,7 +32,7 @@ export interface CounterpartyResponse { id: number; name: string; type: string; 
 export interface CreateCounterpartyRequest { name: string; type: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null; }
 
 // Documents
-export interface DocumentSummary { id: number; type: string; status: string; dateCreated: string; closedAt: string | null; warehouseSrc: string | null; warehouseDst: string | null; counterparty: string | null; createdBy: string; }
+export interface DocumentSummary { id: number; type: string; status: string; dateCreated: string; closedAt: string | null; warehouseSrcId: number | null; warehouseSrc: string | null; warehouseDstId: number | null; warehouseDst: string | null; counterparty: string | null; createdBy: string; }
 export interface DocumentDetailDto { id: number; batchId: number; productName: string; sku: string; cellSrcId: number | null; cellSrc: string | null; cellDstId: number | null; cellDst: string | null; quantity: number; pricePerUnit: number; }
 export interface DocumentDetailResponse { id: number; type: string; status: string; dateCreated: string; closedAt: string | null; warehouseSrcId: number | null; warehouseSrc: string | null; warehouseDstId: number | null; warehouseDst: string | null; counterpartyId: number | null; counterparty: string | null; userId: number; createdBy: string; notes: string | null; details: DocumentDetailDto[]; }
 export interface CreateDocumentRequest { type: string; warehouseSrcId: number | null; warehouseDstId: number | null; counterpartyId: number | null; notes: string | null; details: CreateDetailRequest[]; inboundDetails?: InboundDetailRequest[]; }
@@ -40,7 +40,7 @@ export interface CreateDetailRequest { batchId: number; cellSrcId: number | null
 export interface InboundDetailRequest { productId: number; purchasePrice: number; manufactureDate: string | null; expiryDate: string | null; cellDstId: number; quantity: number; }
 
 // Inventory
-export interface InventorySummary { id: number; warehouseName: string; dateStarted: string; dateCompleted: string | null; status: string; createdBy: string; }
+export interface InventorySummary { id: number; warehouseName: string; warehouseId: number; dateStarted: string; dateCompleted: string | null; status: string; createdBy: string; }
 export interface InventoryDetailResponse { id: number; warehouseId: number; warehouseName: string; dateStarted: string; dateCompleted: string | null; status: string; createdBy: string; notes: string | null; totalLinesCount: number; checkedLinesCount: number; discrepancyCount: number; }
 export interface InventoryLineDto { id: number; batchId: number; productName: string; sku: string; cellId: number; cellName: string; expectedQty: number; actualQty: number | null; discrepancy: number | null; }
 export interface StartInventoryRequest { warehouseId: number; notes: string | null; cellIds: number[] | null; categoryIds: number[] | null; productIds: number[] | null; }
@@ -62,7 +62,7 @@ export interface DashboardSummary {
   expiringCount: number; 
   expiredCount: number; 
   warehouseLoads: { warehouseName: string; utilization: number }[]; 
-  recentDocuments: { id: number; type: string; status: string; dateCreated: string; createdBy: string; number: string }[]; 
+  recentDocs: { id: number; type: string; status: string; dateCreated: string; closedAt: string | null; createdBy: string }[]; 
   lowStockItems: any[];
   expiringBatches: PagedResult<ExpiringBatchDto>;
   expiredBatches: PagedResult<ExpiringBatchDto>; // backend maps to same DTO for simplicity in summary

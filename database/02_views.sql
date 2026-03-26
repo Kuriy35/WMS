@@ -1,13 +1,3 @@
--- =============================================================================
--- 02_views.sql  —  Warehouse Management System
--- Standard SQL views only — NO materialized views.
--- =============================================================================
-
--- ---------------------------------------------------------------------------
--- v_cell_load
--- Current volume utilisation for every storage cell.
--- No weight columns — excluded by design.
--- ---------------------------------------------------------------------------
 CREATE VIEW v_cell_load AS
 SELECT
     sc.id                                                        AS cell_id,
@@ -22,11 +12,6 @@ LEFT JOIN batch   b  ON b.id         = s.batch_id
 LEFT JOIN product p  ON p.id         = b.product_id
 GROUP BY sc.id, sc.warehouse_id, sc.name, sc.max_capacity;
 
--- ---------------------------------------------------------------------------
--- v_product_stock
--- Aggregated stock per product per warehouse with low-stock indicator.
--- Filters out soft-deleted products.
--- ---------------------------------------------------------------------------
 CREATE VIEW v_product_stock AS
 SELECT
     p.id                                                          AS product_id,
@@ -59,10 +44,6 @@ JOIN warehouse    w  ON w.id    = sc.warehouse_id
 WHERE p.is_deleted = FALSE
 GROUP BY p.id, p.name, p.sku, p.unit, p.min_stock_level, w.id, w.name;
 
--- ---------------------------------------------------------------------------
--- v_cell_content
--- Granular view of items inside storage cells (for map/inventory views).
--- ---------------------------------------------------------------------------
 CREATE VIEW v_cell_content AS
 SELECT
     s.cell_id,

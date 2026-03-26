@@ -5,11 +5,17 @@ using NpgsqlTypes;
 using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Infrastructure.Data;
+using WarehouseSystem.Application.Common;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
-public class ReportService(AppDbContext db) : IReportService
+public class ReportService(AppDbContext db, ICurrentUserService me) : IReportService
 {
+    private int[] GetWhFilter(int? requestedId)
+    {
+        return requestedId.HasValue ? [requestedId.Value] : [];
+    }
+
     public async Task<PagedResponse<StockSummaryDto>> GetStockSummaryAsync(int? warehouseId, string? search = null, int? categoryId = null, string? status = null, int page = 1, int pageSize = 20)
     {
         var sql = """
@@ -23,7 +29,7 @@ public class ReportService(AppDbContext db) : IReportService
                    ps.is_low_stock
             FROM v_product_stock ps
             JOIN product p ON p.id = ps.product_id
-            WHERE (@wh IS NULL OR ps.warehouse_id = @wh)
+            WHERE (cardinality(@whs) = 0 OR ps.warehouse_id = ANY(@whs))
               AND (@search IS NULL OR ps.product_name ILIKE '%' || @search || '%' OR ps.sku ILIKE '%' || @search || '%')
               AND (@catId IS NULL OR p.category_id = @catId)
             """;
@@ -39,7 +45,7 @@ public class ReportService(AppDbContext db) : IReportService
 
         var query = db.Database.SqlQueryRaw<StockSummaryDto>(
             sql,
-            new Npgsql.NpgsqlParameter("wh", NpgsqlDbType.Integer) { Value = (object?)warehouseId ?? DBNull.Value },
+            new Npgsql.NpgsqlParameter("whs", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = GetWhFilter(warehouseId) },
             new Npgsql.NpgsqlParameter("search", NpgsqlDbType.Text) { Value = (object?)search ?? DBNull.Value },
             new Npgsql.NpgsqlParameter("catId", NpgsqlDbType.Integer) { Value = (object?)categoryId ?? DBNull.Value });
 
@@ -65,15 +71,18 @@ public class ReportService(AppDbContext db) : IReportService
             FROM v_cell_load cl
             JOIN storage_cell sc ON sc.id = cl.cell_id
             JOIN warehouse w ON w.id = sc.warehouse_id
-            WHERE (@wh IS NULL OR cl.warehouse_id = @wh)
+            WHERE (cardinality(@whs) = 0 OR cl.warehouse_id = ANY(@whs))
             """,
-            new Npgsql.NpgsqlParameter("wh", NpgsqlDbType.Integer) { Value = (object?)warehouseId ?? DBNull.Value })
+            new Npgsql.NpgsqlParameter("whs", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = GetWhFilter(warehouseId) })
         .ToListAsync();
 
     public async Task<PagedResponse<DocumentHistoryDto>> GetDocumentHistoryAsync(int? warehouseId, DateTime? from, DateTime? to, int page = 1, int pageSize = 20)
     {
         var q = db.Documents.Include(d => d.User).Include(d => d.Details).AsQueryable();
-        if (warehouseId.HasValue) q = q.Where(d => d.WarehouseSrcId == warehouseId || d.WarehouseDstId == warehouseId);
+        var whs = GetWhFilter(warehouseId);
+        if (whs.Length > 0)
+            q = q.Where(d => (d.WarehouseSrcId.HasValue && whs.Contains(d.WarehouseSrcId.Value)) || 
+                             (d.WarehouseDstId.HasValue && whs.Contains(d.WarehouseDstId.Value)));
         if (from.HasValue) q = q.Where(d => d.DateCreated >= from);
         if (to.HasValue) q = q.Where(d => d.DateCreated <= to);
 
@@ -91,8 +100,15 @@ public class ReportService(AppDbContext db) : IReportService
         return new PagedResponse<DocumentHistoryDto>(items, totalCount, page, pageSize);
     }
 
-    public async Task<IEnumerable<InventoryDiscrepancyDto>> GetInventoryDiscrepancyAsync(int inventoryId) =>
-        await db.InventoryLines
+    public async Task<IEnumerable<InventoryDiscrepancyDto>> GetInventoryDiscrepancyAsync(int inventoryId)
+    {
+        var inv = await db.Inventories.FindAsync(inventoryId);
+        if (inv == null) return Enumerable.Empty<InventoryDiscrepancyDto>();
+
+        var whs = GetWhFilter(null);
+        if (whs.Length > 0 && !whs.Contains(inv.WarehouseId)) return Enumerable.Empty<InventoryDiscrepancyDto>();
+
+        return await db.InventoryLines
             .Include(il => il.Batch).ThenInclude(b => b.Product)
             .Include(il => il.Cell)
             .Where(il => il.InventoryId == inventoryId && il.Discrepancy != null && il.Discrepancy != 0)
@@ -100,18 +116,19 @@ public class ReportService(AppDbContext db) : IReportService
                 il.Batch.Product.Name, il.Batch.Product.Sku, il.Cell.Name,
                 il.ExpectedQty, il.ActualQty!.Value, il.Discrepancy!.Value))
             .ToListAsync();
+    }
 
     public async Task<PagedResponse<LowStockDto>> GetLowStockAsync(int? warehouseId, int page = 1, int pageSize = 10)
     {
         var sql = """
             SELECT product_name, sku, unit::text AS unit, warehouse_name, total_quantity AS total_qty, min_stock_level
             FROM v_product_stock
-            WHERE is_low_stock = TRUE AND (@wh IS NULL OR warehouse_id = @wh)
+            WHERE is_low_stock = TRUE AND (cardinality(@whs) = 0 OR warehouse_id = ANY(@whs))
             """;
 
         var query = db.Database.SqlQueryRaw<LowStockDto>(
             sql,
-            new Npgsql.NpgsqlParameter("wh", NpgsqlDbType.Integer) { Value = (object?)warehouseId ?? DBNull.Value });
+            new Npgsql.NpgsqlParameter("whs", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = GetWhFilter(warehouseId) });
 
         var totalCount = await query.CountAsync();
         var items = await query.OrderBy(ps => ps.ProductName).ThenBy(ps => ps.WarehouseName)
@@ -129,8 +146,9 @@ public class ReportService(AppDbContext db) : IReportService
         var q = db.Batches.AsQueryable();
         q = q.Where(b => b.ExpiryDate != null && b.ExpiryDate >= today && b.ExpiryDate <= cutoff && !b.Product.IsDeleted);
 
-        if (warehouseId.HasValue)
-            q = q.Where(b => b.Stocks.Any(s => s.Cell.WarehouseId == warehouseId));
+        var whs = GetWhFilter(warehouseId);
+        if (whs.Length > 0)
+            q = q.Where(b => b.Stocks.Any(s => whs.Contains(s.Cell.WarehouseId)));
         if (!string.IsNullOrEmpty(search))
             q = q.Where(b => EF.Functions.ILike(b.Product.Name, $"%{search}%") || EF.Functions.ILike(b.Product.Sku, $"%{search}%"));
         if (categoryId.HasValue)
@@ -175,8 +193,9 @@ public class ReportService(AppDbContext db) : IReportService
             .Include(s => s.Cell).ThenInclude(c => c.Warehouse)
             .Where(s => s.Batch.ExpiryDate != null && s.Batch.ExpiryDate < today && s.Quantity > 0 && !s.Batch.Product.IsDeleted);
 
-        if (warehouseId.HasValue)
-            q = q.Where(s => s.Cell.WarehouseId == warehouseId);
+        var whs = GetWhFilter(warehouseId);
+        if (whs.Length > 0)
+            q = q.Where(s => whs.Contains(s.Cell.WarehouseId));
         if (!string.IsNullOrEmpty(search))
             q = q.Where(s => EF.Functions.ILike(s.Batch.Product.Name, $"%{search}%") || EF.Functions.ILike(s.Batch.Product.Sku, $"%{search}%"));
         if (categoryId.HasValue)

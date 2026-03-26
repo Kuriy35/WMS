@@ -17,9 +17,9 @@ const navItems = [
   { to: '/products',      label: 'Товари',        icon: Package,        roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
   { to: '/counterparties',label: 'Контрагенти',   icon: Users,          roles: ['admin', 'manager', 'accountant'] },
   { to: '/documents',     label: 'Документи',     icon: FileText,       roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/inventories',   label: 'Інвентаризація', icon: ClipboardCheck, roles: ['admin', 'manager', 'storekeeper'] },
+  { to: '/inventories',   label: 'Інвентаризація', icon: ClipboardCheck, roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
   { to: '/stock',         label: 'Запаси',        icon: Database,       roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/reports',       label: 'Звіти',         icon: TrendingUp,     roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/reports',       label: 'Звіти',         icon: TrendingUp,     roles: ['admin', 'manager', 'accountant'] },
   { to: '/admin',         label: 'Налаштування',  icon: Settings,       roles: ['admin'] },
   { to: '/admin/logs',    label: 'Логи системи',  icon: History,        roles: ['admin'] },
 ];

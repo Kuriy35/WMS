@@ -9,4 +9,5 @@ public interface ICurrentUserService
     int? UserId { get; }
     string? IpAddress { get; }
     string? Role { get; }
+    IEnumerable<int>? WarehouseIds { get; }
 }

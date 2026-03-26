@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using WarehouseSystem.Application.Common;
 
 namespace WarehouseSystem.API.Middleware;
 
@@ -21,6 +22,13 @@ public class ExceptionHandlingMiddleware(RequestDelegate next, ILogger<Exception
                 field = (string?)null,
                 code = "UNAUTHORIZED"
             }));
+        }
+        catch (ForbiddenException ex)
+        {
+            logger.LogWarning(ex, "Forbidden: {Message}", ex.Message);
+            ctx.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            ctx.Response.ContentType = "application/json";
+            await ctx.Response.WriteAsync(JsonSerializer.Serialize(new { error = ex.Message, code = "FORBIDDEN" }));
         }
         catch (KeyNotFoundException ex)
         {

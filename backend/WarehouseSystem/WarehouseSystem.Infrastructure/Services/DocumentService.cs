@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
 using System.Data;
+using WarehouseSystem.Application.Common;
 using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
@@ -14,7 +15,7 @@ using DocumentDetailDto = WarehouseSystem.Application.DTOs.DocumentDetailDto;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
-public class DocumentService(AppDbContext db) : IDocumentService
+public class DocumentService(AppDbContext db, ICurrentUserService currentUser) : IDocumentService
 {
     public async Task<PagedResponse<DocumentSummary>> GetListAsync(DocumentFilter filter)
     {
@@ -57,30 +58,18 @@ public class DocumentService(AppDbContext db) : IDocumentService
         var page = filter.Page < 1 ? 1 : filter.Page;
         var pageSize = filter.PageSize < 1 ? 20 : filter.PageSize;
 
-        var items = await q
-            .OrderByDescending(d => d.DateCreated)
-            .Skip((page - 1) * pageSize)
-            .Take(pageSize)
-            .Select(d => new
-            {
-                d.Id,
-                d.Type,
-                d.Status,
-                d.DateCreated,
-                Src = d.WarehouseSrc != null ? d.WarehouseSrc.Name : null,
-                Dst = d.WarehouseDst != null ? d.WarehouseDst.Name : null,
-                Counterparty = d.Counterparty != null ? d.Counterparty.Name : null,
-                User = d.User.FullName,
-                TotalAmount = d.Details.Sum(dd => dd.Quantity * dd.PricePerUnit)
-            })
+        var items = await q.OrderByDescending(d => d.DateCreated)
+            .Skip((page - 1) * pageSize).Take(pageSize)
+            .Select(d => new DocumentSummary(
+                d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(), d.DateCreated,
+                d.WarehouseSrc != null ? d.WarehouseSrc.Name : null, d.WarehouseSrcId,
+                d.WarehouseDst != null ? d.WarehouseDst.Name : null, d.WarehouseDstId,
+                d.Counterparty != null ? d.Counterparty.Name : null,
+                d.User.FullName,
+                db.DocumentDetails.Where(dd => dd.DocumentId == d.Id).Sum(dd => dd.Quantity * dd.PricePerUnit)))
             .ToListAsync();
 
-        var summaries = items.Select(d => new DocumentSummary(
-                d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(),
-                d.DateCreated, d.Src, d.Dst, d.Counterparty, d.User, d.TotalAmount))
-            .ToList();
-
-        return new PagedResponse<DocumentSummary>(summaries, total, page, pageSize);
+        return new PagedResponse<DocumentSummary>(items, total, page, pageSize);
     }
 
     public async Task<DocumentDetailResponse> GetByIdAsync(int id)
@@ -150,6 +139,15 @@ public class DocumentService(AppDbContext db) : IDocumentService
     public async Task<int> CreateAsync(CreateDocumentRequest request, int userId)
     {
         var type = request.Type.ToLower();
+
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+        {
+            var wids = currentUser.WarehouseIds ?? Enumerable.Empty<int>();
+            bool srcMatch = !request.WarehouseSrcId.HasValue || wids.Contains(request.WarehouseSrcId.Value);
+            bool dstMatch = !request.WarehouseDstId.HasValue || wids.Contains(request.WarehouseDstId.Value);
+            if (!srcMatch && !dstMatch)
+                throw new ForbiddenException("Доступ заборонено: ви не можете створювати документи для цього складу");
+        }
 
         // ── INBOUND: create batches first, then call the stored proc ──────────
         if (type == "inbound")
@@ -255,8 +253,8 @@ public class DocumentService(AppDbContext db) : IDocumentService
         var p4 = cmd.CreateParameter(); p4.ParameterName = "p4"; p4.Value = userId; cmd.Parameters.Add(p4);
         var p5 = cmd.CreateParameter(); p5.ParameterName = "p5"; p5.Value = (object?)request.Notes ?? DBNull.Value; cmd.Parameters.Add(p5);
 
-        var p6 = new NpgsqlParameter("p6", NpgsqlDbType.Jsonb) { Value = detailsJson };
-        cmd.Parameters.Add(p6);
+        var p6_param = new NpgsqlParameter("p6", NpgsqlDbType.Jsonb) { Value = detailsJson };
+        cmd.Parameters.Add(p6_param);
 
         try
         {
@@ -274,6 +272,16 @@ public class DocumentService(AppDbContext db) : IDocumentService
     public async Task UpdateAsync(int id, UpdateDocumentRequest request, int currentUserId)
     {
         var doc = await GetDraftOrThrowAsync(id);
+
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+        {
+            var wids = currentUser.WarehouseIds ?? Enumerable.Empty<int>();
+            bool srcMatch = !request.WarehouseSrcId.HasValue || wids.Contains(request.WarehouseSrcId.Value);
+            bool dstMatch = !request.WarehouseDstId.HasValue || wids.Contains(request.WarehouseDstId.Value);
+            if (!srcMatch && !dstMatch)
+                throw new ForbiddenException("Доступ заборонено: ви не можете редагувати документи цього складу");
+        }
+
         doc.WarehouseSrcId = request.WarehouseSrcId;
         doc.WarehouseDstId = request.WarehouseDstId;
         doc.CounterpartyId = request.CounterpartyId;
@@ -283,7 +291,6 @@ public class DocumentService(AppDbContext db) : IDocumentService
 
     public async Task CompleteAsync(int id, int currentUserId)
     {
-        // Validate the document has at least one detail line before completing
         var doc = await db.Documents
             .IgnoreQueryFilters()
             .Include(d => d.Details)
@@ -295,16 +302,25 @@ public class DocumentService(AppDbContext db) : IDocumentService
             .FirstOrDefaultAsync(d => d.Id == id)
             ?? throw new KeyNotFoundException($"Document {id} not found.");
 
+        if (currentUser.Role == AppConstants.Roles.Accountant)
+            throw new ForbiddenException("Доступ заборонено: проведення документів доступне лише комірнику або адміністратору");
+
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+        {
+            var wids = currentUser.WarehouseIds ?? Enumerable.Empty<int>();
+            if (doc.WarehouseSrcId.HasValue && !wids.Contains(doc.WarehouseSrcId.Value) || 
+                doc.WarehouseDstId.HasValue && !wids.Contains(doc.WarehouseDstId.Value))
+                throw new ForbiddenException("Доступ заборонено: операція стосується іншого складу");
+        }
+
         if (doc.Status != DocumentStatus.Draft)
             throw new InvalidOperationException("Only draft documents can be completed.");
 
         if (doc.Details.Count == 0)
             throw new InvalidOperationException("Cannot complete a document with no line items.");
 
-        // Type-specific pre-completion validation
         ValidateForCompletion(doc);
 
-        // Volume check for Inbound/Transfer
         if (doc.Type == DocumentType.Inbound || doc.Type == DocumentType.Transfer)
         {
             var dstCellIds = doc.Details.Where(d => d.CellDstId.HasValue).Select(d => d.CellDstId!.Value).Distinct().ToList();
@@ -328,7 +344,6 @@ public class DocumentService(AppDbContext db) : IDocumentService
             }
         }
 
-        // Stock shortage check before completion to avoid trigger exceptions where possible
         if (doc.Type != DocumentType.Inbound)
         {
             foreach (var det in doc.Details)
@@ -347,7 +362,6 @@ public class DocumentService(AppDbContext db) : IDocumentService
 
         doc.Status = DocumentStatus.Completed;
         await db.SaveChangesAsync();
-        // trg_update_stock fires here via BEFORE UPDATE trigger - mutates stock atomically
         db.ChangeTracker.Clear();
     }
 
@@ -356,12 +370,22 @@ public class DocumentService(AppDbContext db) : IDocumentService
         var doc = await db.Documents.FirstOrDefaultAsync(d => d.Id == id)
             ?? throw new KeyNotFoundException($"Document {id} not found.");
 
+        if (currentUser.Role == AppConstants.Roles.Accountant)
+            throw new ForbiddenException("Доступ заборонено: проведення документів доступне лише комірнику або адміністратору");
+
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+        {
+            var wids = currentUser.WarehouseIds ?? Enumerable.Empty<int>();
+            if (doc.WarehouseSrcId.HasValue && !wids.Contains(doc.WarehouseSrcId.Value) || 
+                doc.WarehouseDstId.HasValue && !wids.Contains(doc.WarehouseDstId.Value))
+                throw new ForbiddenException("Доступ заборонено: операція стосується іншого складу");
+        }
+
         if (doc.Status != DocumentStatus.Completed && doc.Status != DocumentStatus.Draft)
             throw new InvalidOperationException("Only completed or draft documents can be cancelled.");
 
         doc.Status = DocumentStatus.Cancelled;
         await db.SaveChangesAsync();
-        // trg_update_stock fires here - reverses stock operations
         db.ChangeTracker.Clear();
     }
 
@@ -469,9 +493,9 @@ public class DocumentService(AppDbContext db) : IDocumentService
     private async Task<Document> GetDraftOrThrowAsync(int id)
     {
         var doc = await db.Documents.FirstOrDefaultAsync(d => d.Id == id)
-            ?? throw new KeyNotFoundException($"Document {id} not found.");
+            ?? throw new KeyNotFoundException($"Документ {id} не знайдено.");
         if (doc.Status != DocumentStatus.Draft)
-            throw new InvalidOperationException("This operation is allowed only on draft documents.");
+            throw new InvalidOperationException("Ця операція дозволена лише для чернеток");
         return doc;
     }
 }

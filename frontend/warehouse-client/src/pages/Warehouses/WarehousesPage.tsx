@@ -3,6 +3,7 @@ import {
   useWarehouses, useCreateWarehouse, useUpdateWarehouse, 
   useDeleteWarehouse, useWarehouseCities, useStorekeepers, useWarehouse 
 } from '../../hooks/queries';
+import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { Trash2, Search, Check, X, Pencil } from 'lucide-react';
@@ -12,6 +13,7 @@ import TableFooter from '../../components/TableFooter';
 import { extractError } from '../../utils/formatters';
 
 export default function WarehousesPage() {
+  const user = useAuthStore(s => s.user);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [page, setPage] = useState(1);
@@ -127,9 +129,11 @@ export default function WarehousesPage() {
         </div>
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <button className="btn btn-primary" onClick={handleOpenCreate}>
-            Створити склад
-          </button>
+          {user?.role !== 'storekeeper' && (
+            <button className="btn btn-primary" onClick={handleOpenCreate}>
+              Створити склад
+            </button>
+          )}
         </div>
       </div>
 
@@ -246,12 +250,16 @@ export default function WarehousesPage() {
 
                       <div style={{ display: 'flex', gap: '0.4rem', marginTop: 'auto' }}>
                         <button className="btn btn-primary" style={{ flex: 1, height: '40px', fontSize: '0.8125rem' }} onClick={() => navigate(`/warehouses/${w.id}`)}>Деталі</button>
-                        <button className="btn btn-ghost" onClick={(e) => handleOpenEdit(e, w)} style={{ padding: '0 0.6rem', height: '40px', color: '#64748b', fontSize: '0.8125rem', fontWeight: 600 }}>
-                          <Pencil size={14} />
-                        </button>
-                        <button className="btn btn-ghost" onClick={(e) => handleDelete(e, w.id)} disabled={deleteWarehouse.isPending} style={{ padding: '0 0.6rem', height: '40px', color: '#dc2626', fontSize: '0.8125rem', fontWeight: 600 }}>
-                          <Trash2 size={14} />
-                        </button>
+                        {user?.role !== 'storekeeper' && (
+                          <>
+                            <button className="btn btn-ghost" onClick={(e) => handleOpenEdit(e, w)} style={{ padding: '0 0.6rem', height: '40px', color: '#64748b', fontSize: '0.8125rem', fontWeight: 600 }}>
+                              <Pencil size={14} />
+                            </button>
+                            <button className="btn btn-ghost" onClick={(e) => handleDelete(e, w.id)} disabled={deleteWarehouse.isPending} style={{ padding: '0 0.6rem', height: '40px', color: '#dc2626', fontSize: '0.8125rem', fontWeight: 600 }}>
+                              <Trash2 size={14} />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

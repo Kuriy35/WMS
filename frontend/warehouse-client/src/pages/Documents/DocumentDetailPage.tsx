@@ -1,5 +1,6 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDocument, useCompleteDocument, useCancelDocument } from '../../hooks/queries';
+import { useAuthStore } from '../../stores/authStore';
 import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
@@ -16,6 +17,7 @@ const STATUS_CONFIG: Record<string, { label: string, icon: any, class: string }>
 export default function DocumentDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const user = useAuthStore(s => s.user);
   const docId = Number(id);
 
   const { data: doc, isFetching } = useDocument(docId);
@@ -80,6 +82,11 @@ export default function DocumentDetailPage() {
 
   const s = STATUS_CONFIG[doc.status.toLowerCase()] || STATUS_CONFIG.draft;
   const isDraft = doc.status.toLowerCase() === 'draft';
+  const isOwned = user?.role !== 'storekeeper' || 
+                 (doc.warehouseSrcId ? user?.warehouseIds?.includes(doc.warehouseSrcId) : false) || 
+                 (doc.warehouseDstId ? user?.warehouseIds?.includes(doc.warehouseDstId) : false);
+  const isEditable = isDraft && isOwned && user?.role !== 'accountant';
+  
   const isWriteOff = doc.type.toLowerCase() === 'write_off';
   const isInbound = doc.type.toLowerCase() === 'inbound';
 
@@ -145,7 +152,7 @@ export default function DocumentDetailPage() {
         </div>
 
         <div style={{ display: 'flex', gap: '1rem' }}>
-          {isDraft && (
+          {isEditable && (
             <>
               <button 
                 className="btn btn-primary" 
@@ -159,6 +166,11 @@ export default function DocumentDetailPage() {
                 Скасувати документ
               </button>
             </>
+          )}
+          {isDraft && !isOwned && user?.role === 'storekeeper' && (
+             <span style={{ fontSize: '0.875rem', fontWeight: 800, color: '#ef4444', border: '1px solid #fee2e2', padding: '0.6rem 1.2rem', borderRadius: '10px', background: '#fef2f2' }}>
+               ТІЛЬКИ ДЛЯ ЧИТАННЯ
+             </span>
           )}
 
         </div>
@@ -187,7 +199,7 @@ export default function DocumentDetailPage() {
                 <tbody>
                   {doc.details?.map((item: any, idx: number) => {
                     const reqVol = item.quantity * (item.unitVolume || 0);
-                    const isOverfilled = isInbound && item.cellDstId && item.unitVolume && item.cellDstFreeCapacity && (reqVol > item.cellDstFreeCapacity);
+                    const isOverfilled = Boolean(isInbound && item.cellDstId && item.unitVolume && item.cellDstFreeCapacity && (reqVol > item.cellDstFreeCapacity));
                     const shortageVal = isOverfilled ? (reqVol - item.cellDstFreeCapacity!) : 0;
                     
                     return (

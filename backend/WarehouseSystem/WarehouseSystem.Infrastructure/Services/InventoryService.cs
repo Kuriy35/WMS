@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using NpgsqlTypes;
 using System.Data;
+using WarehouseSystem.Application.Common;
 using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Enums;
@@ -9,11 +10,12 @@ using WarehouseSystem.Infrastructure.Data;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
-public class InventoryService(AppDbContext db) : IInventoryService
+public class InventoryService(AppDbContext db, ICurrentUserService currentUser) : IInventoryService
 {
     public async Task<PagedResponse<InventorySummary>> GetListAsync(InventoryFilter filter)
     {
         var q = db.Inventories.Include(i => i.Warehouse).Include(i => i.User).AsQueryable();
+        
         if (filter.WarehouseId.HasValue) q = q.Where(i => i.WarehouseId == filter.WarehouseId);
         if (!string.IsNullOrEmpty(filter.Status))
         {
@@ -37,12 +39,13 @@ public class InventoryService(AppDbContext db) : IInventoryService
 
         var dbItems = await q.OrderByDescending(i => i.DateStarted)
             .Skip((page - 1) * pageSize).Take(pageSize)
-            .Select(i => new { i.Id, WarehouseName = i.Warehouse.Name, i.DateStarted, i.DateCompleted, i.Status, UserFullName = i.User.FullName })
+            .Select(i => new { i.Id, i.WarehouseId, WarehouseName = i.Warehouse.Name, i.DateStarted, i.DateCompleted, i.Status, UserFullName = i.User.FullName })
             .ToListAsync();
 
         var items = dbItems.Select(i => new InventorySummary(
                 i.Id,
                 i.WarehouseName,
+                i.WarehouseId,
                 i.DateStarted,
                 i.DateCompleted,
                 i.Status == InventoryStatus.InProgress ? "in_progress" : i.Status.ToString().ToLower(),
@@ -67,6 +70,13 @@ public class InventoryService(AppDbContext db) : IInventoryService
 
     public async Task<int> StartAsync(StartInventoryRequest request, int userId)
     {
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+        {
+            var wids = currentUser.WarehouseIds ?? Enumerable.Empty<int>();
+            if (!wids.Contains(request.WarehouseId))
+                throw new ForbiddenException("Доступ заборонено: операція стосується іншого складу");
+        }
+
         var cellIds = request.CellIds?.Length > 0 ? request.CellIds : null;
         var categoryIds = request.CategoryIds?.Length > 0 ? request.CategoryIds : null;
         var productIds = request.ProductIds?.Length > 0 ? request.ProductIds : null;
@@ -98,6 +108,14 @@ public class InventoryService(AppDbContext db) : IInventoryService
     {
         var inv = await db.Inventories.FirstOrDefaultAsync(i => i.Id == id)
             ?? throw new KeyNotFoundException($"Inventory {id} not found.");
+
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+        {
+            var wids = currentUser.WarehouseIds ?? Enumerable.Empty<int>();
+            if (!wids.Contains(inv.WarehouseId))
+                throw new ForbiddenException("Доступ заборонено: операція стосується іншого складу");
+        }
+
         if (inv.Status != InventoryStatus.InProgress)
             throw new InvalidOperationException("Only in-progress inventories can be completed.");
 
@@ -114,6 +132,14 @@ public class InventoryService(AppDbContext db) : IInventoryService
     {
         var inv = await db.Inventories.FirstOrDefaultAsync(i => i.Id == id)
             ?? throw new KeyNotFoundException($"Inventory {id} not found.");
+
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+        {
+            var wids = currentUser.WarehouseIds ?? Enumerable.Empty<int>();
+            if (!wids.Contains(inv.WarehouseId))
+                throw new ForbiddenException("Доступ заборонено: операція стосується іншого складу");
+        }
+            
         if (inv.Status != InventoryStatus.InProgress)
             throw new InvalidOperationException("Only in-progress inventories can be cancelled.");
         inv.Status = InventoryStatus.Cancelled;
@@ -142,6 +168,14 @@ public class InventoryService(AppDbContext db) : IInventoryService
     {
         var inv = await db.Inventories.FirstOrDefaultAsync(i => i.Id == inventoryId)
             ?? throw new KeyNotFoundException("Inventory not found.");
+
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+        {
+            var wids = currentUser.WarehouseIds ?? Enumerable.Empty<int>();
+            if (!wids.Contains(inv.WarehouseId))
+                throw new ForbiddenException("Доступ заборонено: операція стосується іншого складу");
+        }
+
         if (inv.Status != InventoryStatus.InProgress)
             throw new InvalidOperationException("Cannot update lines of a completed/cancelled inventory.");
 

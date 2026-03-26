@@ -3,17 +3,20 @@ using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Entities;
 using WarehouseSystem.Infrastructure.Data;
+using WarehouseSystem.Application.Common;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
-public class WarehouseService(AppDbContext db) : IWarehouseService
+public class WarehouseService(AppDbContext db, ICurrentUserService currentUser) : IWarehouseService
 {
     public async Task<PagedResponse<WarehouseSummary>> GetAllAsync(int page, int pageSize, string? city = null, int? managerId = null, string? occupancy = null, string? search = null)
     {
         var query = db.Warehouses
             .Include(w => w.Manager)
             .Include(w => w.Cells)
-            .Where(w => !w.IsDeleted);
+            .AsQueryable();
+
+        query = query.Where(w => !w.IsDeleted);
 
         if (!string.IsNullOrEmpty(city))
             query = query.Where(w => w.City == city);
@@ -92,6 +95,8 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
 
     public async Task<int> CreateAsync(WarehouseRequest request)
     {
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+            throw new ForbiddenException("Доступ заборонено: редагування складів недоступне для вашої ролі");
 
         var w = new Warehouse
         {
@@ -108,6 +113,9 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
 
     public async Task UpdateAsync(int id, WarehouseRequest request)
     {
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+            throw new ForbiddenException("Доступ заборонено: редагування складів недоступне для вашої ролі");
+
         var w = await db.Warehouses.FirstOrDefaultAsync(x => x.Id == id)
             ?? throw new KeyNotFoundException($"Warehouse {id} not found.");
 
@@ -119,6 +127,9 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
 
     public async Task AddCellAsync(int warehouseId, StorageCellRequest request)
     {
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+            throw new ForbiddenException("Доступ заборонено: редагування складів недоступне для вашої ролі");
+
         var cell = new StorageCell { Name = request.Name, MaxCapacity = request.MaxCapacity, WarehouseId = warehouseId };
         db.StorageCells.Add(cell);
         await db.SaveChangesAsync();
@@ -126,6 +137,9 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
 
     public async Task UpdateCellAsync(int cellId, StorageCellRequest request)
     {
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+            throw new ForbiddenException("Доступ заборонено: редагування складів недоступне для вашої ролі");
+
         var cell = await db.StorageCells.FindAsync(cellId) ?? throw new KeyNotFoundException($"Cell {cellId} not found.");
 
         var currentLoad = await db.Stocks
@@ -142,6 +156,9 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
 
     public async Task DeleteCellAsync(int cellId)
     {
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+            throw new ForbiddenException("Доступ заборонено: редагування складів недоступне для вашої ролі");
+
         var hasStock = await db.Stocks.AnyAsync(s => s.CellId == cellId && s.Quantity > 0);
         if (hasStock)
             throw new InvalidOperationException("Cannot delete cell containing stock.");
@@ -153,6 +170,9 @@ public class WarehouseService(AppDbContext db) : IWarehouseService
 
     public async Task DeleteAsync(int id)
     {
+        if (currentUser.Role == AppConstants.Roles.Storekeeper)
+            throw new ForbiddenException("Доступ заборонено: редагування складів недоступне для вашої ролі");
+
         var w = await db.Warehouses.FindAsync(id) ?? throw new KeyNotFoundException($"Warehouse {id} not found.");
         w.IsDeleted = true;
         await db.SaveChangesAsync();

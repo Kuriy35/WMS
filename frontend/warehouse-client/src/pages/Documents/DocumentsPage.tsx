@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useDocuments, useCompleteDocument, useCancelDocument, useDeleteDocument, useWarehouses } from '../../hooks/queries';
+import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import { format } from 'date-fns';
 import { uk } from 'date-fns/locale';
@@ -31,6 +32,7 @@ const TYPE_CONFIG: Record<string, { label: string, icon: any, class: string }> =
 
 export default function DocumentsPage() {
   const navigate = useNavigate();
+  const user = useAuthStore(s => s.user);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [page, setPage] = useState(1);
@@ -104,9 +106,11 @@ export default function DocumentsPage() {
         </div>
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <button className="btn btn-primary" onClick={() => navigate('/documents/new')}>
-            Створити документ
-          </button>
+          {user?.role !== 'storekeeper' && (
+            <button className="btn btn-primary" onClick={() => navigate('/documents/new')}>
+              Створити документ
+            </button>
+          )}
         </div>
       </div>
 
@@ -250,25 +254,33 @@ export default function DocumentsPage() {
                             <button className="btn btn-ghost" onClick={() => navigate(`/documents/${doc.id}`)} title="Деталі" style={{ color: '#64748b', padding: '0 0.5rem', height: '32px' }}>
                               <Eye size={16} />
                             </button>
-                            {isDraft && (
-                              <>
-                                <button 
-                                  className="btn btn-ghost" 
-                                  onClick={() => handleComplete(doc.id)} 
-                                  disabled={completeDoc.isPending} 
-                                  title="Завершити" 
-                                  style={{ color: '#10b981', padding: '0 0.5rem', height: '32px' }}
-                                >
-                                  <Check size={16} />
-                                </button>
-                                <button className="btn btn-ghost" onClick={() => handleCancel(doc.id)} disabled={cancelDoc.isPending} title="Скасувати" style={{ color: '#f59e0b', padding: '0 0.5rem', height: '32px' }}>
-                                  <X size={16} />
-                                </button>
-                              </>
+                            {isDraft && user?.role !== 'accountant' && (() => {
+                               const isOwned = user?.role !== 'storekeeper' || 
+                                              (doc.warehouseSrcId ? user?.warehouseIds?.includes(doc.warehouseSrcId) : false) || 
+                                              (doc.warehouseDstId ? user?.warehouseIds?.includes(doc.warehouseDstId) : false);
+                               if (!isOwned) return null;
+                               return (
+                                 <>
+                                   <button 
+                                     className="btn btn-ghost" 
+                                     onClick={() => handleComplete(doc.id)} 
+                                     disabled={completeDoc.isPending} 
+                                     title="Завершити" 
+                                     style={{ color: '#10b981', padding: '0 0.5rem', height: '32px' }}
+                                   >
+                                     <Check size={16} />
+                                   </button>
+                                   <button className="btn btn-ghost" onClick={() => handleCancel(doc.id)} disabled={cancelDoc.isPending} title="Скасувати" style={{ color: '#f59e0b', padding: '0 0.5rem', height: '32px' }}>
+                                     <X size={16} />
+                                   </button>
+                                 </>
+                               );
+                            })()}
+                            {user?.role !== 'storekeeper' && (
+                              <button className="btn btn-ghost" onClick={() => handleDelete(doc.id)} disabled={deleteDoc.isPending} title="Видалити" style={{ color: '#ef4444', padding: '0 0.5rem', height: '32px' }}>
+                                <Trash2 size={16} />
+                              </button>
                             )}
-                            <button className="btn btn-ghost" onClick={() => handleDelete(doc.id)} disabled={deleteDoc.isPending} title="Видалити" style={{ color: '#ef4444', padding: '0 0.5rem', height: '32px' }}>
-                              <Trash2 size={16} />
-                            </button>
                           </div>
                         </td>
                       </tr>

@@ -53,12 +53,12 @@ public class WarehouseController(IWarehouseService svc, IStockService stock) : C
     [HttpGet("{id:int}/stock")] public async Task<IActionResult> GetStock(int id, [FromQuery] int page = 1, [FromQuery] int pageSize = 20, string? search = null, string? status = null) => Ok(await stock.GetStockAsync(id, null, null, status, page, pageSize, search));
     [HttpGet("{id:int}/cell-loads")] public async Task<IActionResult> GetCellLoads(int id) => Ok(await stock.GetCellLoadsAsync(id));
     [HttpGet("{id:int}/inventory")] public async Task<IActionResult> GetInventory(int id, [FromQuery] string? search = null) => Ok(await stock.GetCellInventoryAsync(id, search));
-    [HttpPost][Authorize(Roles = Roles.Admin)] public async Task<IActionResult> Create([FromBody] WarehouseRequest r) { var id = await svc.CreateAsync(r); return CreatedAtAction(nameof(GetById), new { id }, new { id }); }
-    [HttpPut("{id:int}")][Authorize(Roles = Roles.Admin)] public async Task<IActionResult> Update(int id, [FromBody] WarehouseRequest r) { await svc.UpdateAsync(id, r); return NoContent(); }
-    [HttpDelete("{id:int}")][Authorize(Roles = Roles.Admin)] public async Task<IActionResult> Delete(int id) { await svc.DeleteAsync(id); return NoContent(); }
-    [HttpPost("{id:int}/cells")][Authorize(Roles = Roles.Admin)] public async Task<IActionResult> AddCell(int id, [FromBody] StorageCellRequest r) { await svc.AddCellAsync(id, r); return NoContent(); }
-    [HttpPut("cells/{cellId:int}")][Authorize(Roles = Roles.Admin)] public async Task<IActionResult> UpdateCell(int cellId, [FromBody] StorageCellRequest r) { await svc.UpdateCellAsync(cellId, r); return NoContent(); }
-    [HttpDelete("cells/{cellId:int}")][Authorize(Roles = Roles.Admin)] public async Task<IActionResult> DeleteCell(int cellId) { await svc.DeleteCellAsync(cellId); return NoContent(); }
+    [HttpPost][Authorize(Roles = Roles.AdminAccountant)] public async Task<IActionResult> Create([FromBody] WarehouseRequest r) { var id = await svc.CreateAsync(r); return CreatedAtAction(nameof(GetById), new { id }, new { id }); }
+    [HttpPut("{id:int}")][Authorize(Roles = Roles.AdminAccountantStorekeeper)] public async Task<IActionResult> Update(int id, [FromBody] WarehouseRequest r) { await svc.UpdateAsync(id, r); return NoContent(); }
+    [HttpDelete("{id:int}")][Authorize(Roles = Roles.AdminAccountant)] public async Task<IActionResult> Delete(int id) { await svc.DeleteAsync(id); return NoContent(); }
+    [HttpPost("{id:int}/cells")][Authorize(Roles = Roles.AdminAccountantStorekeeper)] public async Task<IActionResult> AddCell(int id, [FromBody] StorageCellRequest r) { await svc.AddCellAsync(id, r); return NoContent(); }
+    [HttpPut("cells/{cellId:int}")][Authorize(Roles = Roles.AdminAccountantStorekeeper)] public async Task<IActionResult> UpdateCell(int cellId, [FromBody] StorageCellRequest r) { await svc.UpdateCellAsync(cellId, r); return NoContent(); }
+    [HttpDelete("cells/{cellId:int}")][Authorize(Roles = Roles.AdminAccountantStorekeeper)] public async Task<IActionResult> DeleteCell(int cellId) { await svc.DeleteCellAsync(cellId); return NoContent(); }
 }
 
 [ApiController]
@@ -120,7 +120,6 @@ public class AdminController(IDataInitializationService svc) : ControllerBase
 {
     [HttpPost("load-initial-data")] public async Task<IActionResult> LoadInitialData([FromQuery] string? source) => Ok(await svc.LoadInitialDataAsync(1, source));
     [HttpPost("generate-demo-data")] public async Task<IActionResult> GenerateDemoData() { var r = await svc.GenerateDemoDataAsync(1); var v = await svc.RunValidationQueriesAsync(); return Ok(new { generated = r, validationResults = v }); }
-    [HttpGet("init-status")] public IActionResult GetInitStatus() => Ok(new { InitProgress.CurrentStage, InitProgress.CompletedStages, InitProgress.TechnicalLogs, InitProgress.IsRunning });
     [HttpPost("clear-db")] public async Task<IActionResult> ClearDb() => Ok(await svc.ClearDatabaseAsync());
 }
 
@@ -131,9 +130,9 @@ public class CategoryController(ICategoryService svc) : ControllerBase
 {
     [HttpGet] public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 1000, string? search = null) => Ok(await svc.GetAllAsync(page, pageSize, search));
     [HttpGet("{id:int}")] public async Task<IActionResult> GetById(int id) => Ok(await svc.GetByIdAsync(id));
-    [HttpPost] public async Task<IActionResult> Create([FromBody] CategoryRequest r) { var id = await svc.CreateAsync(r); return CreatedAtAction(nameof(GetById), new { id }, new { id }); }
-    [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id, [FromBody] CategoryRequest r) { await svc.UpdateAsync(id, r); return NoContent(); }
-    [HttpDelete("{id:int}")] public async Task<IActionResult> Delete(int id) { await svc.DeleteAsync(id); return NoContent(); }
+    [HttpPost][Authorize(Roles = Roles.AdminAccountant)] public async Task<IActionResult> Create([FromBody] CategoryRequest r) { var id = await svc.CreateAsync(r); return CreatedAtAction(nameof(GetById), new { id }, new { id }); }
+    [HttpPut("{id:int}")][Authorize(Roles = Roles.AdminAccountant)] public async Task<IActionResult> Update(int id, [FromBody] CategoryRequest r) { await svc.UpdateAsync(id, r); return NoContent(); }
+    [HttpDelete("{id:int}")][Authorize(Roles = Roles.AdminAccountant)] public async Task<IActionResult> Delete(int id) { await svc.DeleteAsync(id); return NoContent(); }
 }
 
 [ApiController]
@@ -143,8 +142,8 @@ public class CounterpartyController(ICounterpartyService svc) : ControllerBase
 {
     [HttpGet] public async Task<IActionResult> GetAll([FromQuery] int page = 1, [FromQuery] int pageSize = 20, string? type = null, string? search = null) => Ok(await svc.GetAllAsync(page, pageSize, type, search));
     [HttpGet("{id:int}")] public async Task<IActionResult> GetById(int id) => Ok(await svc.GetByIdAsync(id));
-    [HttpPost] public async Task<IActionResult> Create([FromBody] CounterpartyRequest r) { var id = await svc.CreateAsync(r); return CreatedAtAction(nameof(GetById), new { id }, new { id }); }
-    [HttpPut("{id:int}")] public async Task<IActionResult> Update(int id, [FromBody] CounterpartyRequest r) { await svc.UpdateAsync(id, r); return NoContent(); }
+    [HttpPost][Authorize(Roles = Roles.AdminAccountant)] public async Task<IActionResult> Create([FromBody] CounterpartyRequest r) { var id = await svc.CreateAsync(r); return CreatedAtAction(nameof(GetById), new { id }, new { id }); }
+    [HttpPut("{id:int}")][Authorize(Roles = Roles.AdminAccountant)] public async Task<IActionResult> Update(int id, [FromBody] CounterpartyRequest r) { await svc.UpdateAsync(id, r); return NoContent(); }
     [HttpDelete("{id:int}")][Authorize(Roles = Roles.AdminAccountant)] public async Task<IActionResult> Delete(int id) { await svc.DeleteAsync(id); return NoContent(); }
 }
 
@@ -186,7 +185,7 @@ public class RoleController : ControllerBase
 
 [ApiController]
 [Route("api/reports")]
-[Authorize]
+[Authorize(Roles = Roles.AdminAccountantStorekeeper)]
 public class ReportController(IReportService svc) : ControllerBase
 {
     [HttpGet("stock-summary")] public async Task<IActionResult> GetStockSummary([FromQuery] int? warehouseId, [FromQuery] string? search, [FromQuery] int? categoryId, [FromQuery] string? status, [FromQuery] int page = 1, [FromQuery] int pageSize = 20) => Ok(await svc.GetStockSummaryAsync(warehouseId, search, categoryId, status, page, pageSize));

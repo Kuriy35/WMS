@@ -2,6 +2,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { 
   useWarehouse, useStock, useAddCell, useUpdateCell, useDeleteCell, useWarehouseInventory 
 } from '../../hooks/queries';
+import { useAuthStore } from '../../stores/authStore';
 import { mapUnit, extractError } from '../../utils/formatters';
 import { 
   Pencil, Trash2, X, Search, Check
@@ -50,6 +51,7 @@ function CompactProductList({ products }: { products: any[] }) {
 export default function WarehouseDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const user = useAuthStore(s => s.user);
   const warehouseId = Number(id);
 
   const [stockPage, setStockPage] = useState(1);
@@ -168,9 +170,11 @@ export default function WarehouseDetailPage() {
           </div>
         </div>
         <div style={{ display: 'flex', gap: '1rem' }}>
-           <button className="btn btn-primary" onClick={() => navigate('/documents/new')} style={{ height: '40px', padding: '0 1.25rem', fontWeight: 700, fontSize: '0.875rem' }}>
-              Новий документ
-           </button>
+           {user?.role !== 'storekeeper' && (
+             <button className="btn btn-primary" onClick={() => navigate('/documents/new')} style={{ height: '40px', padding: '0 1.25rem', fontWeight: 700, fontSize: '0.875rem' }}>
+                Новий документ
+             </button>
+           )}
         </div>
       </div>
 
@@ -316,9 +320,11 @@ export default function WarehouseDetailPage() {
                 <h3 style={{ margin: 0, fontSize: '1rem', fontWeight: 800, color: '#1e293b' }}>Список комірок</h3>
                 <p style={{ margin: 0, fontSize: '0.75rem', color: '#64748b', marginTop: '0.15rem' }}>Управління комірками зберігання складу</p>
              </div>
-             <button className="btn btn-primary btn-sm" onClick={() => setIsCellModalOpen(true)} style={{ fontWeight: 700, height: '32px', fontSize: '0.75rem' }}>
-               Створити комірку
-             </button>
+             {user?.role !== 'storekeeper' && (
+               <button className="btn btn-primary btn-sm" onClick={() => setIsCellModalOpen(true)} style={{ fontWeight: 700, height: '32px', fontSize: '0.75rem' }}>
+                 Створити комірку
+               </button>
+             )}
           </div>
           <div className="table-container" style={{ border: 'none', borderRadius: 0, flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: '#fff' }}>
             <div className="table-scroll" style={{ flex: 1, overflow: 'hidden', background: '#fff' }}>
@@ -336,14 +342,16 @@ export default function WarehouseDetailPage() {
                       <td style={{ padding: '0 1rem' }}><span style={{ fontWeight: 700, color: '#1e293b' }}>{cell.name}</span></td>
                       <td style={{ padding: '0 1rem', color: '#2563eb', fontWeight: 800 }}>{cell.maxCapacity} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#94a3b8' }}>м³</span></td>
                       <td style={{ padding: '0 1rem', textAlign:'right' }}>
-                        <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                          <button className="btn btn-ghost btn-sm" style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 600, padding: '0 0.5rem', height: '28px' }} onClick={(e) => openEditCell(e, cell)}>
-                            <Pencil size={14} />
-                          </button>
-                          <button className="btn btn-ghost btn-sm" style={{ color: '#dc2626', fontSize: '0.75rem', fontWeight: 600, padding: '0 0.5rem', height: '28px' }} onClick={(e) => handleDeleteCell(e, cell.id)}>
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                        {user?.role !== 'storekeeper' && (
+                          <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                            <button className="btn btn-ghost btn-sm" style={{ color: '#64748b', fontSize: '0.75rem', fontWeight: 600, padding: '0 0.5rem', height: '28px' }} onClick={(e) => openEditCell(e, cell)}>
+                              <Pencil size={14} />
+                            </button>
+                            <button className="btn btn-ghost btn-sm" style={{ color: '#dc2626', fontSize: '0.75rem', fontWeight: 600, padding: '0 0.5rem', height: '28px' }} onClick={(e) => handleDeleteCell(e, cell.id)}>
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -58,7 +58,7 @@ export default function DashboardPage() {
   const expiringItems = expiringData?.items ?? (expiringPage === 1 ? dashboardData.expiringBatches?.items : []) ?? [];
   const expiringTotal = expiringData?.totalCount ?? dashboardData.expiringCount;
 
-  const docItems = docsData?.items ?? (docPage === 1 ? dashboardData.recentDocuments : []) ?? [];
+  const docItems = docsData?.items ?? (docPage === 1 ? dashboardData.recentDocs : []) ?? [];
   const docTotal = docsData?.totalCount ?? 0;
 
   const months = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
@@ -356,28 +356,56 @@ export default function DashboardPage() {
             </div>
             <div className="chart-wrapper" style={{ flex: 1, minHeight: '380px', width: '100%', position: 'relative' }}>
               {mounted && (
-                <ResponsiveContainer width="100%" height="100%" minHeight={300} aspect={1.5}>
-                  <BarChart data={dashboardData.warehouseLoads || []} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke="#f1f5f9" strokeDasharray="3 3" />
-                  <XAxis dataKey="warehouseName" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} dy={10} />
-                  <YAxis domain={[0, 100]} axisLine={false} tickLine={false} tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={(v) => `${v}%`} />
-                  <Tooltip 
-                    cursor={{ fill: 'rgba(241, 245, 249, 0.5)' }}
-                    contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', color: '#1e293b' }}
-                    labelStyle={{ color: '#1e293b', fontWeight: 700, marginBottom: '6px' }}
-                    itemStyle={{ color: '#1e293b', fontSize: '0.875rem' }}
-                    formatter={(value: number) => [`${value}%`, 'Завантажено']}
-                  />
-                  <Bar dataKey="utilization" radius={[6, 6, 0, 0]} barSize={48}>
-                     {(dashboardData.warehouseLoads || []).map((entry: any, index: number) => (
-                        <BarCell 
-                          key={`cell-${index}`} 
-                          fill={entry.utilization > 85 ? '#ef4444' : entry.utilization > 65 ? '#f59e0b' : '#334155'} 
-                        />
-                     ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+                <ResponsiveContainer width="100%" height="100%" minHeight={300}>
+                  <BarChart 
+                    data={dashboardData.warehouseLoads || []} 
+                    margin={{ top: 20, right: 30, left: 0, bottom: 10 }}
+                    barGap={8}
+                  >
+                    <CartesianGrid vertical={false} stroke="#f1f5f9" strokeDasharray="3 3" />
+                    <XAxis 
+                      dataKey="warehouseName" 
+                      tick={{ fill: '#64748b', fontSize: 10, fontWeight: 500 }} 
+                      axisLine={false} 
+                      tickLine={false} 
+                      dy={10} 
+                      interval={0}
+                    />
+                    <YAxis 
+                      domain={[0, 100]} 
+                      axisLine={false} 
+                      tickLine={false} 
+                      tick={{ fill: '#64748b', fontSize: 10 }} 
+                      tickFormatter={(v) => `${v}%`} 
+                    />
+                    <Tooltip 
+                      cursor={{ fill: '#f8fafc' }}
+                      contentStyle={{ 
+                        backgroundColor: '#fff', 
+                        border: '1px solid #e2e8f0', 
+                        borderRadius: '12px', 
+                        boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', 
+                        padding: '12px' 
+                      }}
+                      labelStyle={{ color: '#1e293b', fontWeight: 800, marginBottom: '4px', fontSize: '0.875rem' }}
+                      itemStyle={{ fontSize: '0.8125rem', fontWeight: 600 }}
+                      formatter={(value: number) => [`${value}%`, 'Завантаження']}
+                    />
+                    <Bar 
+                      dataKey="utilization" 
+                      radius={[4, 4, 0, 0]} 
+                      barSize={32}
+                    >
+                       {(dashboardData.warehouseLoads || []).map((entry: any, index: number) => (
+                          <BarCell 
+                            key={`cell-${index}`} 
+                            fill={entry.utilization > 85 ? '#ef4444' : entry.utilization > 65 ? '#f59e0b' : '#1e293b'} 
+                            fillOpacity={0.9}
+                          />
+                       ))}
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
               )}
             </div>
           </div>

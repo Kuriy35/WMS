@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCreateDocument, useWarehouses, useCounterparties, useBatches, useWarehouse, useProducts } from '../../hooks/queries';
+import { useAuthStore } from '../../stores/authStore';
 import type { CreateDocumentRequest } from '../../types';
 import toast from 'react-hot-toast';
 import Select from 'react-select';
@@ -46,6 +47,15 @@ export default function DocumentEditPage() {
   ], []);
 
   const navigate = useNavigate();
+  const user = useAuthStore(s => s.user);
+
+  useEffect(() => {
+    if (user?.role === 'storekeeper') {
+      navigate('/documents');
+      toast.error('Доступ обмежено: Комірники не можуть створювати/редагувати документи');
+    }
+  }, [user, navigate]);
+
   const createDoc = useCreateDocument();
 
   const { data: rawWarehouses } = useWarehouses(1, 100);
@@ -131,6 +141,17 @@ export default function DocumentEditPage() {
     { batchId: 0, productId: 0, cellSrcId: null, cellDstId: null, quantity: 0, pricePerUnit: 0, manufactureDate: '', expiryDate: '' },
   ]);
 
+  const getAdjustedAvailableQty = (index: number, batchId: number, cellSrcId: number | null, originalMax: number) => {
+    if (!batchId || isInbound) return originalMax;
+    const otherRowsQty = details.reduce((sum, row, i) => {
+      if (i !== index && row.batchId === batchId && row.cellSrcId === cellSrcId) {
+        return sum + (row.quantity || 0);
+      }
+      return sum;
+    }, 0);
+    return Math.max(0, originalMax - otherRowsQty);
+  };
+
   const handleDetailChange = (index: number, field: keyof LineItemState, value: any) => {
     const row = details[index];
     let update = { ...row, [field]: value };
@@ -151,8 +172,9 @@ export default function DocumentEditPage() {
       const qty = Number(value || 0);
       update.quantity = qty;
       
-      if ((isWriteOff || isTransfer || isOutbound) && update.availableQty !== undefined && qty > update.availableQty) {
-        toast.error(`Недостатньо доступного товару (Доступно: ${update.availableQty})`, { id: `qty-check-${index}` });
+      const adjMax = getAdjustedAvailableQty(index, update.batchId, update.cellSrcId, update.availableQty || 0);
+      if ((isWriteOff || isTransfer || isOutbound) && update.availableQty !== undefined && qty > adjMax) {
+        toast.error(`Недостатньо доступного товару (Залишок з урахуванням інших рядків: ${adjMax})`, { id: `qty-check-${index}` });
       }
     }
 
@@ -274,12 +296,14 @@ export default function DocumentEditPage() {
       }));
     }
 
-    const hasShortage = !isInbound && details.some(d => d.quantity > (d.availableQty || 0));
+    const hasShortage = !isInbound && details.some((d, idx) => {
+      const adjMax = getAdjustedAvailableQty(idx, d.batchId, d.cellSrcId, d.availableQty || 0);
+      return d.quantity > adjMax;
+    });
 
     // Strict validation for stock
     if (!isInbound && hasShortage) {
-       const invalidItem = details.find(d => d.quantity > (d.availableQty || 0));
-       toast.error(`Недостатньо доступного товару (Доступно: ${invalidItem?.availableQty})`, { id: 'stock-val' });
+       toast.error(`Перевищено загальну кількість доступного товару в одному або кількох рядках`, { id: 'stock-val' });
        return;
     }
 
@@ -317,7 +341,8 @@ export default function DocumentEditPage() {
       cursor: 'pointer',
       fontSize: '0.875rem',
       padding: '0.5rem 0.75rem'
-    })
+    }),
+    menuPortal: (base: any) => ({ ...base, zIndex: 9999 })
   };
 
   const isSubmitDisabled = createDoc.isPending || (isInbound && details.some(d => d.cellDstId && d.unitVolume && d.freeCapacity && (d.quantity * d.unitVolume > d.freeCapacity)));
@@ -384,6 +409,7 @@ export default function DocumentEditPage() {
                     onChange={(opt: any) => setWarehouseSrcId(opt ? opt.value : '')}
                     placeholder="Виберіть склад..."
                     isClearable
+                    menuPortalTarget={document.body}
                   />
                 </div>
               )}
@@ -398,6 +424,7 @@ export default function DocumentEditPage() {
                     onChange={(opt: any) => setWarehouseDstId(opt ? opt.value : '')}
                     placeholder="Виберіть склад..."
                     isClearable
+                    menuPortalTarget={document.body}
                   />
                 </div>
               )}
@@ -412,6 +439,7 @@ export default function DocumentEditPage() {
                     onChange={(opt: any) => setCounterpartyId(opt ? opt.value : '')}
                     placeholder={isInbound ? "Виберіть постачальника" : "Виберіть клієнта"}
                     isClearable
+                    menuPortalTarget={document.body}
                   />
                 </div>
               )}
@@ -426,6 +454,7 @@ export default function DocumentEditPage() {
                     onChange={(opt: any) => setWriteOffReason(opt ? opt.value : '')}
                     placeholder="Виберіть причину..."
                     isClearable
+                    menuPortalTarget={document.body}
                   />
                 </div>
               )}
@@ -476,16 +505,19 @@ export default function DocumentEditPage() {
                         <tr key={i}>
                           <td>
                             {isInbound ? (
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.1rem' }}>
-                               <div style={{ fontSize: '0.75rem', color: '#0f172a', fontWeight: 800 }}>Доступно: {d.availableQty ?? 0} {d.unit}</div>
-                               <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 600 }}>В резерві: {d.reservedQty ?? 0} {d.unit}</div>
-                               <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Фізично: {d.physicalQty ?? 0} {d.unit}</div>
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                                <div style={{ fontSize: '0.75rem', display: 'flex', gap: '1rem', marginBottom: '0.2rem' }}>
+                                  <span style={{ color: '#0f172a', fontWeight: 800 }}>Доступно: {d.availableQty ?? 0} {d.unit}</span>
+                                  <span style={{ color: '#64748b', fontWeight: 600 }}>Резерв: {d.reservedQty ?? 0} {d.unit}</span>
+                                  <span style={{ color: '#94a3b8' }}>Фіз: {d.physicalQty ?? 0} {d.unit}</span>
+                                </div>
                                 <Select
                                   styles={customSelectStyles}
                                   options={productOptions}
                                   value={productOptions.find(o => o.value === String(d.productId)) || null}
                                   onChange={(opt: any) => handleDetailChange(i, 'productId', opt ? opt.value : '')}
                                   placeholder="Пошук товару..."
+                                  menuPortalTarget={document.body}
                                 />
                               </div>
                             ) : (
@@ -496,10 +528,11 @@ export default function DocumentEditPage() {
                                   value={batchOptions.find(o => o.value === String(d.batchId)) || null}
                                   onChange={(opt: any) => handleDetailChange(i, 'batchId', opt ? opt.value : '')}
                                   placeholder="Виберіть партію..."
+                                  menuPortalTarget={document.body}
                                 />
                                 {d.availableQty !== undefined && (
                                   <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600, paddingLeft: '0.5rem' }}>
-                                    Доступно: <strong style={{ color: '#10b981' }}>{d.availableQty}</strong> | Фізично: {d.physicalQty}
+                                    Доступно: <strong style={{ color: '#10b981' }}>{getAdjustedAvailableQty(i, d.batchId, d.cellSrcId, d.availableQty)}</strong> | Фізично: {d.physicalQty}
                                   </span>
                                 )}
                               </div>
@@ -524,6 +557,7 @@ export default function DocumentEditPage() {
                                 value={getFilteredSrcCellOptions(d.batchId, d.productId).find(o => o.value === String(d.cellSrcId)) || null}
                                 onChange={(opt: any) => handleDetailChange(i, 'cellSrcId', opt ? opt.value : '')}
                                 placeholder="Комірка..."
+                                menuPortalTarget={document.body}
                               />
                             </td>
                           )}
@@ -544,6 +578,7 @@ export default function DocumentEditPage() {
                                 value={dstCellOptions.find(o => o.value === String(d.cellDstId)) || null}
                                 onChange={(opt: any) => handleDetailChange(i, 'cellDstId', opt ? opt.value : '')}
                                 placeholder="Комірка..."
+                                menuPortalTarget={document.body}
                               />
                             </td>
                           )}
@@ -570,24 +605,39 @@ export default function DocumentEditPage() {
                               />
                               {isOverfilled && (
                                 <div style={{ 
-                                  color: '#ef4444', 
-                                  fontSize: '0.65rem', 
-                                  fontWeight: 800, 
-                                  marginTop: '0.25rem',
+                                  position: 'absolute',
+                                  top: '100%',
+                                  right: 0,
+                                  background: '#f97316',
+                                  color: '#fff',
+                                  fontSize: '0.6rem',
+                                  fontWeight: 900,
+                                  padding: '1px 4px',
+                                  borderRadius: '4px',
+                                  marginTop: '2px',
+                                  whiteSpace: 'nowrap',
+                                  zIndex: 10,
+                                  boxShadow: '0 2px 4px rgba(249, 115, 22, 0.3)',
                                   textTransform: 'uppercase'
                                 }}>
-                                  Нестача місця: {shortage.toFixed(2)} м³
+                                  Нестача місця: {shortage.toFixed(1)} м³
                                 </div>
                               )}
-                              {!isInbound && d.availableQty !== undefined && d.quantity > d.availableQty && (
+                              {!isInbound && d.availableQty !== undefined && d.quantity > getAdjustedAvailableQty(i, d.batchId, d.cellSrcId, d.availableQty) && (
                                 <div style={{ 
-                                  display: 'flex', 
-                                  alignItems: 'center', 
-                                  gap: '0.25rem', 
-                                  color: '#ef4444', 
-                                  fontSize: '0.65rem', 
-                                  fontWeight: 800, 
-                                  marginTop: '0.25rem',
+                                  position: 'absolute',
+                                  top: '100%',
+                                  right: 0,
+                                  background: '#ef4444',
+                                  color: '#fff',
+                                  fontSize: '0.6rem',
+                                  fontWeight: 900,
+                                  padding: '1px 4px',
+                                  borderRadius: '4px',
+                                  marginTop: '2px',
+                                  whiteSpace: 'nowrap',
+                                  zIndex: 10,
+                                  boxShadow: '0 2px 4px rgba(239, 68, 68, 0.3)',
                                   textTransform: 'uppercase'
                                 }}>
                                   Недостатньо доступного товару

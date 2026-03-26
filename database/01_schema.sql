@@ -1,12 +1,4 @@
--- =============================================================================
--- 01_schema.sql  -  Warehouse Management System
--- PostgreSQL 15+  |  Run on a clean database
--- =============================================================================
-
--- ---------------------------------------------------------------------------
--- ENUMS
--- ---------------------------------------------------------------------------
-CREATE TYPE user_role         AS ENUM ('admin', 'accountant', 'storekeeper');
+﻿CREATE TYPE user_role         AS ENUM ('admin', 'accountant', 'storekeeper');
 CREATE TYPE counterparty_type AS ENUM ('supplier', 'customer');
 CREATE TYPE document_type     AS ENUM ('inbound', 'outbound', 'transfer', 'write_off');
 CREATE TYPE document_status   AS ENUM ('draft', 'completed', 'cancelled');
@@ -14,19 +6,12 @@ CREATE TYPE inventory_status  AS ENUM ('in_progress', 'completed', 'cancelled');
 CREATE TYPE action_type       AS ENUM ('INSERT', 'UPDATE', 'DELETE');
 CREATE TYPE product_unit      AS ENUM ('pcs', 'kg', 'l', 'm', 'pack', 'm3');
 
--- ---------------------------------------------------------------------------
--- TABLE 1: role
--- ---------------------------------------------------------------------------
 CREATE TABLE role (
     id          SERIAL PRIMARY KEY,
     name        VARCHAR(50)  UNIQUE NOT NULL,
     description VARCHAR(200)
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 2: app_user
--- Reserved word - must always be quoted.
--- ---------------------------------------------------------------------------
 CREATE TABLE app_user (
     id            SERIAL PRIMARY KEY,
     username VARCHAR(50) UNIQUE NOT NULL,
@@ -40,9 +25,6 @@ CREATE TABLE app_user (
     phone         VARCHAR(20)
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 3: refresh_token
--- ---------------------------------------------------------------------------
 CREATE TABLE refresh_token (
     id          SERIAL PRIMARY KEY,
     user_id     INT          NOT NULL REFERENCES app_user(id) ON DELETE RESTRICT,
@@ -53,9 +35,6 @@ CREATE TABLE refresh_token (
     created_at  TIMESTAMP    NOT NULL DEFAULT NOW()
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 4: warehouse
--- ---------------------------------------------------------------------------
 CREATE TABLE warehouse (
     id         SERIAL PRIMARY KEY,
     name       VARCHAR(100) NOT NULL,
@@ -65,9 +44,6 @@ CREATE TABLE warehouse (
     is_deleted BOOLEAN   NOT NULL DEFAULT FALSE
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 5: storage_cell
--- ---------------------------------------------------------------------------
 CREATE TABLE storage_cell (
     id           SERIAL PRIMARY KEY,
     warehouse_id INT           NOT NULL REFERENCES warehouse(id) ON DELETE RESTRICT,
@@ -76,18 +52,12 @@ CREATE TABLE storage_cell (
     UNIQUE (warehouse_id, name)
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 6: category
--- ---------------------------------------------------------------------------
 CREATE TABLE category (
     id          SERIAL PRIMARY KEY,
     name        VARCHAR(100) UNIQUE NOT NULL,
     description VARCHAR(200)
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 7: product  (10 fields - no description, no updated_at)
--- ---------------------------------------------------------------------------
 CREATE TABLE product (
     id              SERIAL PRIMARY KEY,
     name            VARCHAR(150)  NOT NULL,
@@ -101,9 +71,6 @@ CREATE TABLE product (
     is_deleted      BOOLEAN       NOT NULL DEFAULT FALSE
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 8: batch
--- ---------------------------------------------------------------------------
 CREATE TABLE batch (
     id               SERIAL PRIMARY KEY,
     product_id       INT           NOT NULL REFERENCES product(id) ON DELETE RESTRICT,
@@ -114,9 +81,6 @@ CREATE TABLE batch (
     created_at       TIMESTAMP     NOT NULL DEFAULT NOW()
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 9: stock  (composite PK)
--- ---------------------------------------------------------------------------
 CREATE TABLE stock (
     batch_id   INT           NOT NULL REFERENCES batch(id)        ON DELETE RESTRICT,
     cell_id    INT           NOT NULL REFERENCES storage_cell(id) ON DELETE RESTRICT,
@@ -125,9 +89,6 @@ CREATE TABLE stock (
     PRIMARY KEY (batch_id, cell_id)
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 10: counterparty
--- ---------------------------------------------------------------------------
 CREATE TABLE counterparty (
     id             SERIAL PRIMARY KEY,
     name           VARCHAR(150)      NOT NULL,
@@ -140,9 +101,6 @@ CREATE TABLE counterparty (
     updated_at     TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 11: document  (10 fields - closed_at replaces completed/cancelled_at)
--- ---------------------------------------------------------------------------
 CREATE TABLE document (
     id               SERIAL PRIMARY KEY,
     type             document_type   NOT NULL,
@@ -156,9 +114,6 @@ CREATE TABLE document (
     notes            VARCHAR(300)
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 12: document_detail
--- ---------------------------------------------------------------------------
 CREATE TABLE document_detail (
     id            SERIAL PRIMARY KEY,
     document_id   INT           NOT NULL REFERENCES document(id)       ON DELETE CASCADE,
@@ -169,9 +124,6 @@ CREATE TABLE document_detail (
     price_per_unit DECIMAL(10,2) NOT NULL CHECK (price_per_unit > 0)
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 13: inventory
--- ---------------------------------------------------------------------------
 CREATE TABLE inventory (
     id             SERIAL PRIMARY KEY,
     warehouse_id   INT              NOT NULL REFERENCES warehouse(id) ON DELETE RESTRICT,
@@ -182,10 +134,6 @@ CREATE TABLE inventory (
     notes          VARCHAR(300)
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 14: inventory_line
--- discrepancy is a GENERATED column - cannot be set manually.
--- ---------------------------------------------------------------------------
 CREATE TABLE inventory_line (
     id           SERIAL PRIMARY KEY,
     inventory_id INT           NOT NULL REFERENCES inventory(id)    ON DELETE CASCADE,
@@ -196,9 +144,6 @@ CREATE TABLE inventory_line (
     discrepancy  DECIMAL(10,3) GENERATED ALWAYS AS (actual_qty - expected_qty) STORED
 );
 
--- ---------------------------------------------------------------------------
--- TABLE 15: log  (standard indexed table - NO partitioning)
--- ---------------------------------------------------------------------------
 CREATE TABLE log (
     id          SERIAL PRIMARY KEY,
     user_id     INT          REFERENCES app_user(id),
@@ -210,24 +155,13 @@ CREATE TABLE log (
     ip_address  VARCHAR(45)
 );
 
--- =============================================================================
--- INDEXES  (5 - academic requirement: 3-5 indexes)
--- =============================================================================
-
--- 1. Composite filter on the most-queried table: document list views
---    Covers: date range + type + status filters simultaneously
 CREATE INDEX idx_document_filter ON document(date_created, type, status);
 
--- 2. Parent → child join: loading all detail lines for a document
 CREATE INDEX idx_document_detail_doc ON document_detail(document_id);
 
--- 3. Cell-load view: JOIN stock → storage_cell (drives v_cell_load)
 CREATE INDEX idx_stock_cell ON stock(cell_id);
 
--- 4. Product-stock aggregation: JOIN batch → product (drives v_product_stock)
 CREATE INDEX idx_batch_product ON batch(product_id);
 
--- 5. Partial index on nullable column: expiring-batch dashboard widget
---    Only indexes rows that actually have an expiry date (smaller, faster)
 CREATE INDEX idx_batch_expiry ON batch(expiry_date) WHERE expiry_date IS NOT NULL;
 

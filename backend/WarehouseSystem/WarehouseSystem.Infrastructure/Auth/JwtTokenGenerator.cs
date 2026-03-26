@@ -9,7 +9,7 @@ namespace WarehouseSystem.Infrastructure.Auth;
 
 public class JwtTokenGenerator(IConfiguration config) : IJwtTokenGenerator
 {
-    public string Generate(int userId, string role, out DateTime expiresAt)
+    public string Generate(int userId, string role, out DateTime expiresAt, IEnumerable<int>? warehouseIds = null)
     {
         var key = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(config["Jwt:Secret"]!));
@@ -18,7 +18,7 @@ public class JwtTokenGenerator(IConfiguration config) : IJwtTokenGenerator
         expiresAt = DateTime.UtcNow.AddMinutes(
             double.Parse(config["Jwt:AccessTokenMinutes"] ?? "15"));
 
-        var claims = new[]
+        var claims = new List<Claim>
         {
             new Claim(JwtRegisteredClaimNames.Sub, userId.ToString()),
             new Claim(ClaimTypes.Role, role),
@@ -26,6 +26,14 @@ public class JwtTokenGenerator(IConfiguration config) : IJwtTokenGenerator
                 DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(),
                 ClaimValueTypes.Integer64)
         };
+
+        if (warehouseIds != null)
+        {
+            foreach (var id in warehouseIds)
+            {
+                claims.Add(new Claim("wid", id.ToString()));
+            }
+        }
 
         var token = new JwtSecurityToken(
             issuer: config["Jwt:Issuer"],

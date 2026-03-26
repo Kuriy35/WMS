@@ -13,105 +13,19 @@ using System.Globalization;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
-public static class InitProgress
-{
-    private static readonly object _lock = new();
-    private static string _currentStage = "Idle-Stage";
-    private static readonly List<string> _completedStages = new();
-    private static readonly List<string> _technicalLogs = new();
-    private static bool _isRunning = false;
-
-    public static string CurrentStage
-    {
-        get { lock (_lock) return _currentStage; }
-        private set { lock (_lock) _currentStage = value; }
-    }
-
-    public static List<string> CompletedStages
-    {
-        get { lock (_lock) return _completedStages.ToList(); }
-    }
-
-    public static List<string> TechnicalLogs
-    {
-        get { lock (_lock) return _technicalLogs.ToList(); }
-    }
-
-    public static bool IsRunning
-    {
-        get { lock (_lock) return _isRunning; }
-        private set { lock (_lock) _isRunning = value; }
-    }
-
-    public static void Start()
-    {
-        lock (_lock)
-        {
-            _isRunning = true;
-            _currentStage = "Starting-Stage";
-            _completedStages.Clear();
-            _technicalLogs.Clear();
-        }
-    }
-
-    public static void SetStage(string stage)
-    {
-        lock (_lock)
-        {
-            if (!string.IsNullOrEmpty(_currentStage) && _currentStage != "Starting-Stage" && _currentStage != "Idle-Stage" && !_completedStages.Contains(_currentStage))
-                _completedStages.Add(_currentStage);
-            _currentStage = stage;
-        }
-        Log($"[Stage]-Transitioned-to:-{stage}");
-    }
-
-    public static void Log(string message)
-    {
-        var timestamp = DateTime.Now.ToString("HH:mm:ss");
-        var logEntry = $"[{timestamp}]-{message}";
-        lock (_lock)
-        {
-            _technicalLogs.Add(logEntry);
-        }
-        Console.WriteLine(logEntry);
-    }
-
-    public static void Complete()
-    {
-        lock (_lock)
-        {
-            if (!string.IsNullOrEmpty(_currentStage) && _currentStage != "Starting-Stage" && _currentStage != "Idle-Stage" && _currentStage != "Completed-Stage" && !_completedStages.Contains(_currentStage))
-                _completedStages.Add(_currentStage);
-            _currentStage = "Completed-Stage";
-            _isRunning = false;
-        }
-        Log("[РЈСЃРїС–С…]-Р†РЅС–С†С–Р°Р»С–Р·Р°С†С–СЏ-Р·Р°РІРµСЂС€РµРЅР°-СѓСЃРїС–С€РЅРѕ");
-    }
-
-    public static void Fail(string error)
-    {
-        lock (_lock)
-        {
-            _currentStage = "Failed-Stage";
-            _isRunning = false;
-        }
-        Log($"[РџРѕРјРёР»РєР°]-Р†РЅС–С†С–Р°Р»С–Р·Р°С†С–СЏ-РїРµСЂРµСЂРІР°РЅР°:-{error}");
-    }
-}
 
 // SOURCE: U.S. Department of Agriculture, Agricultural Research Service. FoodData Central. fdc.nal.usda.gov.
 // FALLBACK: Kaggle Grocery Dataset / Custom USDA Export
 // FETCHED: ~400 products from USDA Branded Foods
 // TRANSFORMATION: SKU generation, unit mapping, volume estimation
-// GENERATION SEED: 42
+// GENERATION SEED: 35
 public partial class DataInitializationService : IDataInitializationService
 {
     private readonly AppDbContext _context;
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IDocumentService _documentService;
     private readonly IConfiguration _config;
-    private readonly Random _rnd = new Random(42);
-    private int _requestCount = 0; // USDA API telemetry counter
+    private readonly Random _rnd = new Random(35);
     private static readonly string[] separator = new[] { "\r\n", "\r", "\n" };
 
     public DataInitializationService(AppDbContext context, IHttpClientFactory httpClientFactory, IDocumentService documentService, IConfiguration config)
@@ -124,47 +38,29 @@ public partial class DataInitializationService : IDataInitializationService
 
     public async Task<object> LoadInitialDataAsync(int adminUserId, string? source = null)
     {
-        int categoriesLoaded = 0;
-        int productsLoaded = 0;
-
         try
         {
-            InitProgress.Start();
-            InitProgress.SetStage("Resetting-Database");
-            // Clear in correct FK order using TRUNCATE CASCADE to reset identities
-            var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "product", "category", "storage_cell", "warehouse", "counterparty" };
-            var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
-            await _context.Database.ExecuteSqlRawAsync(truncateSql);
-            // Clear non-admin users but keep current
-            await _context.Database.ExecuteSqlRawAsync($"DELETE FROM app_user WHERE id != {adminUserId}");
-            InitProgress.Log("[Завантажувач]-Базу-даних-очищено-(TRUNCATE-CASCADE)");
-
-            InitProgress.SetStage("Fetching-API-Data");
             var (rawProducts, actualSource, apiError) = await FetchExternalProductsAsync(source);
-
-            InitProgress.SetStage("Building-Dynamic-Categories");
             var (cats, prods) = await ProcessCategoriesAndProductsAsync(rawProducts);
-            categoriesLoaded = cats;
-            productsLoaded = prods;
-
-            InitProgress.Complete();
+            
+            // Following user's new flow where single API call handles full setup
+            var demoResult = await GenerateDemoDataAsync(adminUserId);
 
             return new
             {
                 loaded = new
                 {
-                    categories = categoriesLoaded,
-                    products = productsLoaded,
-                    requestCount = _requestCount,
+                    categories = cats,
+                    products = prods,
                     source = actualSource,
-                    apiError = apiError
+                    apiError = apiError,
+                    demoData = demoResult
                 }
             };
         }
         catch (Exception ex)
         {
-            InitProgress.Fail(ex.Message);
-            throw new Exception($"Data-Initialization-failed:-{ex.Message}", ex);
+            throw new Exception($"Initial-Data-Load-failed:-{ex.Message}", ex);
         }
     }
 
@@ -176,79 +72,38 @@ public partial class DataInitializationService : IDataInitializationService
 
         try
         {
-            InitProgress.Start();
-
-            // Step 1: Clear dynamic data (products/categories preserved from Phase 1)
-            InitProgress.SetStage("Clearing-Dynamic-Data");
             await ClearDynamicDataAsync();
-            InitProgress.Log("[Статус]-Очищення-попередніх-демо-даних...-готово");
-
-            // Step 2-3: Roles + Users
-            InitProgress.SetStage("Generating-Users");
             usersAdded = await GenerateUsersAsync();
-            InitProgress.Log($"[Статус]-Генерація-користувачів...-готово-({usersAdded})");
 
             var adminUser = await _context.Users.FirstOrDefaultAsync(u => u.Username == "admin");
             if (adminUser == null) throw new Exception("Admin user not found after GenerateUsersAsync!");
             int actualAdminId = adminUser.Id;
-            // IMPORTANT: Update Postgres session variable to match current admin ID for triggers
             await _context.Database.ExecuteSqlRawAsync($"SET app.current_user_id = '{actualAdminId}'");
 
-            // Step 4-5: Warehouses + Cells
-            InitProgress.SetStage("Generating-Warehouses");
             var (w, c) = await GenerateWarehousesAndCellsAsync();
             warehousesAdded = w; cellsAdded = c;
-            InitProgress.Log($"[Статус]-Генерація-складів...-готово-({w}-складів,-{c}-комірок)");
 
-            // Step 6: Counterparties (30 supplier, 20 customer)
-            InitProgress.SetStage("Generating-Counterparties");
             cpAdded = await GenerateCounterpartiesAsync();
-            InitProgress.Log($"[Статус]-Генерація-контрагентів...-готово-({cpAdded})");
-
-            // Step 7: Fetch products already loaded by Phase 1
             var allProducts = await _context.Products.ToListAsync();
             if (allProducts.Count == 0) throw new Exception("Товари не знайдено! Спочатку запустіть початкове завантаження.");
-            InitProgress.Log($"[Статус]-Знайдено-{allProducts.Count}-товарів-із-Фази-1");
 
-            // Step 8: Assign products to suppliers (in-memory only)
             var suppliers = await _context.Counterparties.Where(cp => cp.Type == CounterpartyType.Supplier).OrderBy(cp => cp.Id).ToListAsync();
             var customers = await _context.Counterparties.Where(cp => cp.Type == CounterpartyType.Customer).OrderBy(cp => cp.Id).ToListAsync();
             var supplierProducts = AssignProductsToSuppliers(allProducts, suppliers);
-            InitProgress.Log($"[Статус]-Призначено-товари-для-{suppliers.Count}-постачальників");
-
-            // Step 9-10: Generate inbound documents (creates batches + stock via trigger)
-            InitProgress.SetStage("Generating-Inbound-Documents");
             var warehouses = await _context.Warehouses.ToListAsync();
             var allCells = await _context.StorageCells.ToListAsync();
             inboundDocs = await GenerateInboundDocumentsAsync(actualAdminId, suppliers, supplierProducts, warehouses, allCells, 40);
-            InitProgress.Log($"[Статус]-Прибуткові-накладні...-готово-({inboundDocs})");
 
-            // Step 11: Outbound documents (check stock first)
-            InitProgress.SetStage("Generating-Outbound-Documents");
             outboundDocs = await GenerateOutboundDocumentsAsync(actualAdminId, customers, warehouses, 25);
-            InitProgress.Log($"[Статус]-Видаткові-накладні...-готово-({outboundDocs})");
 
-            // Step 12: Transfer documents
-            InitProgress.SetStage("Generating-Transfer-Documents");
             transferDocs = await GenerateTransferDocumentsAsync(actualAdminId, warehouses, allCells, 8);
-            InitProgress.Log($"[Статус]-Переміщення-товару...-готово-({transferDocs})");
 
-            // Step 13: Write-off documents
-            InitProgress.SetStage("Generating-WriteOff-Documents");
             writeOffDocs = await GenerateWriteOffDocumentsAsync(actualAdminId, warehouses, 5);
-            InitProgress.Log($"[Статус]-Акти-списання...-готово-({writeOffDocs})");
 
-            // Draft documents
-            InitProgress.SetStage("Generating-Draft-Documents");
             draftDocs = await GenerateDraftDocumentsAsync(actualAdminId, suppliers, supplierProducts, warehouses, allCells, 5);
-            InitProgress.Log($"[Статус]-Чернетки-документів...-готово-({draftDocs})");
 
-            // Step 14: Inventories
-            InitProgress.SetStage("Generating-Inventories");
             inventoriesAdded = await GenerateInventoriesAsync(actualAdminId);
-            InitProgress.Log($"[Статус]-Інвентаризації...-готово-({inventoriesAdded})");
 
-            InitProgress.Complete();
 
             return new
             {
@@ -269,7 +124,6 @@ public partial class DataInitializationService : IDataInitializationService
         }
         catch (Exception ex)
         {
-            InitProgress.Fail(ex.Message);
             throw new Exception($"Demo-Data-Generation-failed:-{ex.Message}", ex);
         }
     }
@@ -278,9 +132,6 @@ public partial class DataInitializationService : IDataInitializationService
     {
         try
         {
-            InitProgress.Start();
-            InitProgress.SetStage("Clearing-Database");
-
             // Order matters due to FKs
             var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "batch", "product", "category", "storage_cell", "warehouse", "counterparty" };
             var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
@@ -289,14 +140,10 @@ public partial class DataInitializationService : IDataInitializationService
             // Clear non-admin users
             await _context.Database.ExecuteSqlRawAsync("DELETE FROM app_user WHERE username NOT IN ('admin')");
 
-            InitProgress.Log("[Статус]-Базу-даних-успішно-очищено-(крім-адміністраторів)");
-            InitProgress.Complete();
-
             return new { success = true, message = "Database cleared (Roles and Users kept)" };
         }
         catch (Exception ex)
         {
-            InitProgress.Fail(ex.Message);
             throw new Exception($"Clear-DB-failed:-{ex.Message}", ex);
         }
     }
@@ -304,7 +151,7 @@ public partial class DataInitializationService : IDataInitializationService
     private async Task ClearDynamicDataAsync()
     {
         // Order matters due to FKs
-        var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "storage_cell", "warehouse", "counterparty" };
+        var tables = new[] { "inventory_line", "inventory", "stock", "document_detail", "document", "log", "storage_cell", "warehouse", "counterparty", "refresh_token" };
         var truncateSql = $"TRUNCATE TABLE {string.Join(", ", tables)} RESTART IDENTITY CASCADE;";
         await _context.Database.ExecuteSqlRawAsync(truncateSql);
 
@@ -320,7 +167,6 @@ public partial class DataInitializationService : IDataInitializationService
 
         if (source == "fallback")
         {
-            InitProgress.Log("[Завантажувач]-Завантаження-вбудованого-файлу-fallback.csv");
             products = LoadFallbackCsv();
             finalSource = "Локальний-CSV-файл";
         }
@@ -336,7 +182,6 @@ public partial class DataInitializationService : IDataInitializationService
 
                 string apiKey = _config["USDA_API_KEY"] ?? "DEMO_KEY";
 
-                var sw = Stopwatch.StartNew();
                 var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
                 var keywords = new[] {
@@ -359,8 +204,6 @@ public partial class DataInitializationService : IDataInitializationService
                         var encodedKw = Uri.EscapeDataString(kw);
                         var url = $"https://api.nal.usda.gov/fdc/v1/foods/search?api_key={apiKey}&query={encodedKw}&dataType=Branded&pageSize=200&pageNumber={page}&fields=description,gtinUpc,brandedFoodCategory,packageWeight";
 
-                        System.Threading.Interlocked.Increment(ref _requestCount);
-
                         HttpResponseMessage? response = null;
                         int retryCount = 0;
                         while (retryCount < 3)
@@ -368,7 +211,6 @@ public partial class DataInitializationService : IDataInitializationService
                             response = await client.GetAsync(url);
                             if (response.StatusCode == (System.Net.HttpStatusCode)429)
                             {
-                                InitProgress.Log($"[Р Р•Р™Рў-Р›Р†РњР†Рў]-РџРѕРјРёР»РєР°-429-(Р·Р°Р±Р°РіР°С‚Рѕ-Р·Р°РїРёС‚С–РІ).-РћС‡С–РєСѓРІР°РЅРЅСЏ-{2000 * (retryCount + 1)}-РјСЃ...");
                                 await Task.Delay(2000 * (retryCount + 1));
                                 retryCount++;
                                 continue;
@@ -438,12 +280,6 @@ public partial class DataInitializationService : IDataInitializationService
                             kwCount++;
                             pageItemsCount++;
                         }
-                        InitProgress.Log($"[API]-Р-Р°РїРёС‚-СЃС‚РѕСЂС–РЅРєРё:-{page}.-РћС‚СЂРёРјР°РЅРѕ-С‚РѕРІР°СЂС–РІ:-{pageItemsCount}");
-
-                        if (kwCount >= perKeywordCap)
-                        {
-                            break;
-                        }
                     }
                 }
 
@@ -486,28 +322,20 @@ public partial class DataInitializationService : IDataInitializationService
                         }
                     }
                 }
-                sw.Stop();
-                InitProgress.Log($"[Р-Р°РІР°РЅС‚Р°Р¶СѓРІР°С‡]-РЈСЃРїС–С€РЅРѕ-РѕС‚СЂРёРјР°РЅРѕ-{apiFetchedCount}-С‚РѕРІР°СЂС–РІ-С‡РµСЂРµР·-API");
-
-                if (products.Count >= globalTarget) { }
-
                 if (apiError != null)
                 {
-                    InitProgress.Log($"[РЈР’РђР“Рђ]-API-РїРѕРІРµСЂРЅСѓР»Рѕ-{products.Count}-С‚РѕРІР°СЂС–РІ.-Р’РёРєРѕСЂРёСЃС‚Р°РЅРЅСЏ-fallback-РґР°РЅРёС…...");
                     products = LoadFallbackCsv();
                     finalSource = "Р›РѕРєР°Р»СЊРЅРёР№-fallback-CSV";
                 }
             }
             catch (HttpRequestException httpEx)
             {
-                InitProgress.Log($"[DataLoader]-HttpRequestException-caught:-{httpEx.Message}");
                 apiError = httpEx.Message;
                 products = LoadFallbackCsv();
                 finalSource = "Local Fallback CSV";
             }
             catch (Exception ex)
             {
-                InitProgress.Log($"[CAPACITY-WARNING]-API-Mapping-Failed.-Yield:-{products.Count}.-Reason:-{ex.Message}.-Falling-back-to-extended-validation.");
                 apiError = ex.Message;
                 products = LoadFallbackCsv();
                 finalSource = "Local Fallback CSV (Extended)";
@@ -520,15 +348,12 @@ public partial class DataInitializationService : IDataInitializationService
         {
             if (finalSource != "Local Fallback CSV (Extended)")
             {
-                InitProgress.Log($"[CAPACITY-WARNING]-API-yielded-{products.Count}-items.-Falling-back-to-extended-validation.");
                 products = LoadFallbackCsv();
                 finalSource = "Local Fallback CSV (Extended)";
             }
 
-            // Extended Validation: Duplicate records if still below 1000
             if (products.Count > 0 && products.Count < threshold)
             {
-                InitProgress.Log($"[CAPACITY]-Extending-dataset-to-reach-1000-unit-requirement.");
                 int originalCount = products.Count;
                 int suffix = 1;
                 while (products.Count < threshold)
@@ -546,10 +371,6 @@ public partial class DataInitializationService : IDataInitializationService
             }
         }
 
-        if (products.Count >= 1000)
-        {
-            InitProgress.Log("[Р-Р°РІР°РЅС‚Р°Р¶СѓРІР°С‡]-Р¦С–Р»СЊРѕРІСѓ-РєС–Р»СЊРєС–СЃС‚СЊ-РІ-1000-С‚РѕРІР°СЂС–РІ-РґРѕСЃСЏРіРЅСѓС‚Рѕ");
-        }
 
         if (products.Count < threshold)
             throw new Exception($"Data-source-failed.-API-Error:-{apiError ?? "None"}.-Fallback-loaded-{products.Count}-records,-but-we-need-at-least-{threshold}.");
@@ -568,8 +389,6 @@ public partial class DataInitializationService : IDataInitializationService
             cleanProducts.Add(p);
         }
 
-        InitProgress.Log($"[Завантажувач]-Остаточна-перевірка-завершена.-Підготовлено-{cleanProducts.Count}-товарів");
-
         var result = cleanProducts.GroupBy(p => p.Name).Select(g => g.First()).Take(1000).ToList();
         return (result, finalSource, apiError);
     }
@@ -587,7 +406,6 @@ public partial class DataInitializationService : IDataInitializationService
 
             if (string.IsNullOrEmpty(resourceName))
             {
-                InitProgress.Log("[DataLoader]-РџРћРњРР›РљРђ:-Р¤Р°Р№Р»-fallback.csv-РЅРµ-Р·РЅР°Р№РґРµРЅРѕ.");
                 return products;
             }
 
@@ -597,13 +415,9 @@ public partial class DataInitializationService : IDataInitializationService
                 return products;
             }
 
-            InitProgress.Log($"[DataLoader]-Reading-stream.-Total-length:-{stream.Length}-bytes.");
-
             using var reader = new StreamReader(stream);
             string content = reader.ReadToEnd();
             var lines = content.Split(separator, StringSplitOptions.None);
-
-            InitProgress.Log($"[DataLoader]-CSV-read.-Total-lines-(including-empty/header):-{lines.Length}");
 
             // Skip header
             foreach (var line in lines.Skip(1))
@@ -637,11 +451,9 @@ public partial class DataInitializationService : IDataInitializationService
                     });
                 }
             }
-            InitProgress.Log($"[DataLoader]-Loaded-{products.Count}-from-embedded-fallback-CSV.");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            InitProgress.Log($"[Error]-Loading-embedded-fallback-CSV:-{ex.Message}");
         }
 
         return products;
@@ -691,12 +503,6 @@ public partial class DataInitializationService : IDataInitializationService
                 } while (usedBarcodes.Contains(cleanBarcode));
             }
 
-            // Duplicate Prevention: skip if barcode already used in this batch
-            if (usedBarcodes.Contains(cleanBarcode))
-            {
-                InitProgress.Log($"[DataLoader]-Skipping-product-with-duplicate-barcode:-{cleanBarcode}-({exp.Name})");
-                continue;
-            }
             usedBarcodes.Add(cleanBarcode);
 
             // Name is already sanitized and truncated in Fetch stage
@@ -736,7 +542,6 @@ public partial class DataInitializationService : IDataInitializationService
         catch (DbUpdateException dbEx)
         {
             var inner = dbEx.InnerException?.Message ?? dbEx.Message;
-            InitProgress.Log($"[Error]-Database-update-failed:-{inner}");
             throw new Exception($"Product-Save-Failed:-{inner}", dbEx);
         }
 
@@ -990,15 +795,22 @@ public partial class DataInitializationService : IDataInitializationService
             await _context.SaveChangesAsync();
             wCount++;
 
-            int numCells = _rnd.Next(8, 13);
+            int numCells = _rnd.Next(15, 25);
+            var seenCellNames = new HashSet<string>();
             for (int i = 0; i < numCells; i++)
             {
-                var z = zones[_rnd.Next(zones.Length)];
+                string cellName;
+                do {
+                    var z = zones[_rnd.Next(zones.Length)];
+                    cellName = $"{z}-{_rnd.Next(1, 15):D2}-{_rnd.Next(1, 15):D2}";
+                } while (seenCellNames.Contains(cellName));
+                
+                seenCellNames.Add(cellName);
                 _context.StorageCells.Add(new StorageCell
                 {
                     WarehouseId = w.Id,
-                    Name = $"{z}-{_rnd.Next(1, 10):D2}-{_rnd.Next(1, 10):D2}",
-                    MaxCapacity = (decimal)(_rnd.NextDouble() * 7.0 + 1.0) // 1.0 to 8.0
+                    Name = cellName,
+                    MaxCapacity = (decimal)(_rnd.NextDouble() * 15.0 + 5.0) // 5.0 to 20.0 (more realistic for larger warehouses)
                 });
                 cCount++;
             }
@@ -1130,9 +942,9 @@ public partial class DataInitializationService : IDataInitializationService
                 decimal price = product.CategoryId > 10 ? _rnd.Next(50, 500) : _rnd.Next(10, 100);
                 decimal volNeeded = qty * product.UnitVolume;
 
-                // Expiry distribution: 20% critical, 30% near-term, 50% normal
+                // Expiry distribution: 15% EXPIRED, 20% critical (1-30d), 30% near-term (30-90d), 35% normal
                 int chance = _rnd.Next(100);
-                int expDays = chance < 20 ? _rnd.Next(1, 30) : (chance < 50 ? _rnd.Next(30, 90) : _rnd.Next(90, 730));
+                int expDays = chance < 15 ? -_rnd.Next(1, 30) : (chance < 35 ? _rnd.Next(1, 30) : (chance < 65 ? _rnd.Next(30, 90) : _rnd.Next(90, 730)));
 
                 // Find cell in destination warehouse with capacity
                 StorageCell? targetCell = null;
@@ -1180,9 +992,8 @@ public partial class DataInitializationService : IDataInitializationService
                 await _documentService.CompleteAsync(docId, adminUserId);
                 docsAdded++;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"[SKIP] Inbound doc failed: {ex.Message}");
             }
             _context.ChangeTracker.Clear();
         }
@@ -1255,9 +1066,8 @@ public partial class DataInitializationService : IDataInitializationService
                 await _documentService.CompleteAsync(docId, adminUserId);
                 docsAdded++;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"[SKIP] Outbound doc failed: {ex.Message}");
             }
             _context.ChangeTracker.Clear();
         }
@@ -1354,9 +1164,8 @@ public partial class DataInitializationService : IDataInitializationService
                 await _documentService.CompleteAsync(docId, adminUserId);
                 docsAdded++;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"[SKIP] Transfer doc failed: {ex.Message}");
             }
             _context.ChangeTracker.Clear();
         }
@@ -1447,9 +1256,8 @@ public partial class DataInitializationService : IDataInitializationService
                 await _documentService.CompleteAsync(docId, adminUserId);
                 docsAdded++;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"[SKIP] Write-off doc ({reason}) failed: {ex.Message}");
             }
             _context.ChangeTracker.Clear();
         }
@@ -1495,9 +1303,8 @@ public partial class DataInitializationService : IDataInitializationService
                 await _documentService.CreateAsync(draftReq, adminUserId);
                 docsAdded++;
             }
-            catch (Exception ex)
+            catch (Exception)
             {
-                Console.WriteLine($"[SKIP] Draft doc failed: {ex.Message}");
             }
         }
 

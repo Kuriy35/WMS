@@ -3,6 +3,9 @@ using WarehouseSystem.Application.DTOs;
 using WarehouseSystem.Application.Interfaces;
 using WarehouseSystem.Domain.Enums;
 using WarehouseSystem.Infrastructure.Data;
+using WarehouseSystem.Application.Common;
+using Npgsql;
+using NpgsqlTypes;
 
 namespace WarehouseSystem.Infrastructure.Services;
 
@@ -13,32 +16,40 @@ internal class WarehouseLoadRaw
     public decimal Utilization { get; set; }
 }
 
-public class DashboardService(AppDbContext db, IReportService reportService) : IDashboardService
+public class DashboardService(AppDbContext db, IReportService reportService, ICurrentUserService me) : IDashboardService
 {
+    private int[] GetWhFilter(int? requestedId)
+    {
+        return requestedId.HasValue ? [requestedId.Value] : [];
+    }
+
     public async Task<DashboardSummary> GetSummaryAsync(int? warehouseId)
     {
         var today = DateTime.UtcNow.Date;
 
+        var whs = GetWhFilter(warehouseId);
         int warehouseCount, productCount, totalDocsCount;
-        if (warehouseId.HasValue)
+
+        if (whs.Length > 0)
         {
-            warehouseCount = 1;
+            warehouseCount = await db.Warehouses.CountAsync(w => whs.Contains(w.Id) && !w.IsDeleted);
             productCount = await db.Stocks
-                .Where(s => s.Cell.WarehouseId == warehouseId && s.Quantity > 0 && !s.Batch.Product.IsDeleted)
+                .Where(s => whs.Contains(s.Cell.WarehouseId) && s.Quantity > 0 && !s.Batch.Product.IsDeleted)
                 .Select(s => s.Batch.ProductId)
                 .Distinct()
                 .CountAsync();
             
             var docsCount = await db.Documents
-                .CountAsync(d => d.WarehouseSrcId == warehouseId || d.WarehouseDstId == warehouseId);
+                .CountAsync(d => (d.WarehouseSrcId.HasValue && whs.Contains(d.WarehouseSrcId.Value)) || 
+                                 (d.WarehouseDstId.HasValue && whs.Contains(d.WarehouseDstId.Value)));
             var invsCount = await db.Inventories
-                .CountAsync(i => i.WarehouseId == warehouseId);
+                .CountAsync(i => whs.Contains(i.WarehouseId));
             totalDocsCount = docsCount + invsCount;
         }
         else
         {
-            warehouseCount = await db.Warehouses.CountAsync(); // Global filter filters !IsDeleted
-            productCount = await db.Products.CountAsync();     // Global filter filters !IsDeleted
+            warehouseCount = await db.Warehouses.CountAsync(w => !w.IsDeleted);
+            productCount = await db.Products.CountAsync(p => !p.IsDeleted);
             totalDocsCount = await db.Documents.CountAsync() + await db.Inventories.CountAsync();
         }
 
@@ -55,15 +66,26 @@ public class DashboardService(AppDbContext db, IReportService reportService) : I
             FROM warehouse w
             JOIN storage_cell sc ON sc.warehouse_id = w.id
             LEFT JOIN v_cell_load cl ON cl.cell_id = sc.id
-            WHERE w.is_deleted = FALSE
+            WHERE w.is_deleted = FALSE AND (cardinality(@whs) = 0 OR w.id = ANY(@whs))
             GROUP BY w.id, w.name
-            """).ToListAsync();
+            """,
+            new NpgsqlParameter("whs", NpgsqlDbType.Array | NpgsqlDbType.Integer) { Value = whs })
+            .ToListAsync();
 
-        var recentDocs = await db.Documents
+        var recentDocsQuery = db.Documents
             .Include(d => d.User)
+            .AsQueryable();
+
+        if (whs.Length > 0)
+        {
+            recentDocsQuery = recentDocsQuery.Where(d => (d.WarehouseSrcId.HasValue && whs.Contains(d.WarehouseSrcId.Value)) || 
+                                                         (d.WarehouseDstId.HasValue && whs.Contains(d.WarehouseDstId.Value)));
+        }
+
+        var recentDocs = await recentDocsQuery
             .OrderByDescending(d => d.DateCreated)
             .Take(5)
-            .Select(d => new RecentDocumentItem(d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(), d.DateCreated, d.User != null ? d.User.FullName : "System"))
+            .Select(d => new RecentDocumentItem(d.Id, d.Type.ToString().ToLower(), d.Status.ToString().ToLower(), d.DateCreated, d.ClosedAt, d.User != null ? d.User.FullName : "System"))
             .ToListAsync();
 
         // Expiring Soon (30 days) and Expired reports

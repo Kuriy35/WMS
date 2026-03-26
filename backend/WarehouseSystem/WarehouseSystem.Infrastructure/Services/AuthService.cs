@@ -24,8 +24,8 @@ public class AuthService(
         if (user is null || request.Password != user.Password)
             throw new UnauthorizedAccessException("Невірний логін або пароль");
 
-
-        var accessToken = jwt.Generate(user.Id, user.Role.Name, out var exp);
+        var warehouseIds = await GetUserWarehouseIdsAsync(user.Id);
+        var accessToken = jwt.Generate(user.Id, user.Role.Name, out var exp, warehouseIds);
         var refreshRaw = GenerateRefreshToken();
         var refreshHash = HashToken(refreshRaw);
         var refreshDays = int.Parse(config["Jwt:RefreshTokenDays"] ?? "7");
@@ -70,7 +70,8 @@ public class AuthService(
             DeviceInfo = stored.DeviceInfo
         });
 
-        var accessToken = jwt.Generate(stored.UserId, stored.User.Role.Name, out var exp);
+        var warehouseIds = await GetUserWarehouseIdsAsync(stored.UserId);
+        var accessToken = jwt.Generate(stored.UserId, stored.User.Role.Name, out var exp, warehouseIds);
         await db.SaveChangesAsync();
 
         return new RefreshResponse(accessToken, newRaw, exp.ToString("o"));
@@ -91,7 +92,16 @@ public class AuthService(
             .FirstOrDefaultAsync(u => u.Id == userId)
             ?? throw new KeyNotFoundException("Користувача не знайдено");
 
-        return new CurrentUserResponse(user.Id, user.Username, user.FullName, user.Email, user.Role.Name, user.IsSystem, user.Phone);
+        var warehouseIds = await GetUserWarehouseIdsAsync(user.Id);
+        return new CurrentUserResponse(user.Id, user.Username, user.FullName, user.Email, user.Role.Name, user.IsSystem, user.Phone, warehouseIds);
+    }
+
+    private async Task<IEnumerable<int>> GetUserWarehouseIdsAsync(int userId)
+    {
+        return await db.Warehouses
+            .Where(w => w.ManagerId == userId && !w.IsDeleted)
+            .Select(w => w.Id)
+            .ToListAsync();
     }
 
     private static string GenerateRefreshToken() =>

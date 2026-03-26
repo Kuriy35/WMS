@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { format } from 'date-fns';
 import { useInventories, useStartInventory, useWarehouses, useStock } from '../../hooks/queries';
+import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
 import { extractError } from '../../utils/formatters';
@@ -13,6 +14,7 @@ import TableFooter from '../../components/TableFooter';
 import TableSkeleton from '../../components/TableSkeleton';
 
 export default function InventoryPage() {
+  const user = useAuthStore(s => s.user);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 300);
   const [page, setPage] = useState(1);
@@ -63,6 +65,15 @@ export default function InventoryPage() {
   useEffect(() => {
      setPage(1);
   }, [warehouseId, status]);
+
+  useEffect(() => {
+    if (user?.warehouseIds && user.warehouseIds.length > 0 && !newWarehouseId) {
+      // Prefill with first owned warehouse but don't lock the selector
+      setNewWarehouseId(user.warehouseIds[0].toString());
+    }
+  }, [user]);
+
+  const isOwnerOfSelected = !newWarehouseId || user?.role !== 'storekeeper' || user?.warehouseIds?.includes(Number(newWarehouseId));
 
   const handleStart = async () => {
     if (!newWarehouseId) {
@@ -145,17 +156,41 @@ export default function InventoryPage() {
         <div style={{ display: 'flex', gap: '1.5rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
           <div style={{ flex: '1 1 250px' }}>
             <label className="form-label" style={{ color: '#1e293b', fontWeight: 800, fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block' }}>Вибір складу</label>
-            <select className="input" style={{ width: '100%', border: '1px solid #e2e8f0', background: '#fff' }} value={newWarehouseId} onChange={e => { setNewWarehouseId(e.target.value); setSelectedProductIds([]); }}>
+            <select 
+              className="input" 
+              style={{ width: '100%', border: '1px solid #e2e8f0', background: '#fff' }} 
+              value={newWarehouseId} 
+              onChange={e => { setNewWarehouseId(e.target.value); setSelectedProductIds([]); }} 
+            >
               <option value="">Виберіть склад для перевірки</option>
-              {warehouses.map((w: any) => <option key={w.id} value={w.id}>{w.name}</option>)}
+              {warehouses.map((w: any) => {
+                const isOwned = user?.role !== 'storekeeper' || user?.warehouseIds?.includes(w.id);
+                return (
+                  <option key={w.id} value={w.id}>
+                    {w.name} {isOwned ? '' : '(Тільки для читання)'}
+                  </option>
+                );
+              })}
             </select>
           </div>
           <div style={{ flex: '2 1 400px' }}>
             <label className="form-label" style={{ color: '#1e293b', fontWeight: 800, fontSize: '0.75rem', textTransform: 'uppercase', marginBottom: '0.5rem', display: 'block' }}>Примітки</label>
             <input className="input" style={{ width: '100%', border: '1px solid #e2e8f0', background: '#fff' }} placeholder="Додайте технічні примітки..." value={newNotes} onChange={e => setNewNotes(e.target.value)} />
           </div>
-          <button className="btn btn-primary" onClick={handleStart} disabled={startInventory.isPending || !newWarehouseId} style={{ height: '42px', padding: '0 2rem', fontWeight: 800 }}>
-             {startInventory.isPending ? 'Запуск...' : 'Почати перевірку'}
+          <button 
+            className="btn btn-primary" 
+            onClick={handleStart} 
+            disabled={startInventory.isPending || !newWarehouseId || !isOwnerOfSelected} 
+            style={{ 
+              height: '42px', 
+              padding: '0 2rem', 
+              fontWeight: 800,
+              opacity: isOwnerOfSelected ? 1 : 0.5,
+              cursor: isOwnerOfSelected ? 'pointer' : 'not-allowed'
+            }}
+            title={isOwnerOfSelected ? '' : 'Ви не є керуючим цього складу'}
+          >
+             {startInventory.isPending ? 'Запуск...' : isOwnerOfSelected ? 'Почати перевірку' : 'Немає доступу'}
           </button>
         </div>
 

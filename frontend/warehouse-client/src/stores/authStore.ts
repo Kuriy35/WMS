@@ -9,6 +9,7 @@ interface CurrentUser {
   role: string;
   isSystem: boolean;
   phone: string | null;
+  warehouseIds: number[] | null;
 }
 
 interface AuthState {

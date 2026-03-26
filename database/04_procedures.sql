@@ -1,20 +1,11 @@
-﻿-- =============================================================================
--- 04_procedures.sql  —  Warehouse Management System
--- =============================================================================
-
--- ===========================================================================
--- sp_create_document
--- Atomically creates a document header + all detail rows.
--- Validates warehouse/counterparty requirements by document type.
--- ===========================================================================
-CREATE OR REPLACE FUNCTION sp_create_document(
+﻿CREATE OR REPLACE FUNCTION sp_create_document(
     p_type             document_type,
     p_warehouse_src_id INT,
     p_warehouse_dst_id INT,
     p_counterparty_id  INT,
     p_user_id          INT,
     p_notes            VARCHAR,
-    p_details          JSONB       -- [{batchId, cellSrcId, cellDstId, quantity, pricePerUnit}]
+    p_details          JSONB       
 )
 RETURNS INT
 LANGUAGE plpgsql
@@ -23,7 +14,6 @@ DECLARE
     v_doc_id  INT;
     v_detail  JSONB;
 BEGIN
-    -- ── Type-specific validation ──────────────────────────────────────────
     IF p_type = 'inbound' THEN
         IF p_warehouse_dst_id IS NULL THEN
             RAISE EXCEPTION 'Inbound document requires warehouse_dst_id.';
@@ -44,7 +34,6 @@ BEGIN
         IF p_warehouse_src_id IS NULL THEN
             RAISE EXCEPTION 'Transfer document requires warehouse_src_id.';
         END IF;
-        -- For internal transfer, dst warehouse can be the same as src.
         IF p_warehouse_dst_id IS NULL THEN
             RAISE EXCEPTION 'Transfer document requires warehouse_dst_id.';
         END IF;
@@ -61,12 +50,10 @@ BEGIN
         RAISE EXCEPTION 'Unknown document type: %', p_type;
     END IF;
 
-    -- ── Validate that the detail array is not empty ───────────────────────
     IF p_details IS NULL OR jsonb_array_length(p_details) = 0 THEN
         RAISE EXCEPTION 'Document must contain at least one detail line.';
     END IF;
 
-    -- ── Insert document header ─────────────────────────────────────────────
     INSERT INTO document (
         type,
         status,
@@ -88,31 +75,26 @@ BEGIN
     )
     RETURNING id INTO v_doc_id;
 
-    -- ── Insert detail rows ─────────────────────────────────────────────────
     FOR v_detail IN SELECT * FROM jsonb_array_elements(p_details)
     LOOP
-        -- Validate batch exists
         IF NOT EXISTS (
             SELECT 1 FROM batch WHERE id = (v_detail->>'batchId')::INT
         ) THEN
             RAISE EXCEPTION 'Batch % does not exist.', (v_detail->>'batchId')::INT;
         END IF;
 
-        -- Validate cell_src if provided
         IF v_detail->>'cellSrcId' IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM storage_cell WHERE id = (v_detail->>'cellSrcId')::INT
         ) THEN
             RAISE EXCEPTION 'Source cell % does not exist.', (v_detail->>'cellSrcId')::INT;
         END IF;
 
-        -- Validate cell_dst if provided
         IF v_detail->>'cellDstId' IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM storage_cell WHERE id = (v_detail->>'cellDstId')::INT
         ) THEN
             RAISE EXCEPTION 'Destination cell % does not exist.', (v_detail->>'cellDstId')::INT;
         END IF;
 
-        -- Validate different cells for same-warehouse transfer
         IF p_type = 'transfer' AND p_warehouse_src_id = p_warehouse_dst_id THEN
             IF NULLIF(v_detail->>'cellSrcId', '')::INT = NULLIF(v_detail->>'cellDstId', '')::INT THEN
                 RAISE EXCEPTION 'Source and destination cells must be different for internal transfer within the same warehouse.';
@@ -141,11 +123,6 @@ END;
 $$;
 
 
--- ===========================================================================
--- sp_start_inventory
--- Creates an inventory session and populates inventory_line rows from stock.
--- Optional filters: p_cell_ids (specific cells) or p_category_ids (by category).
--- ===========================================================================
 CREATE OR REPLACE FUNCTION sp_start_inventory(
     p_warehouse_id  INT,
     p_user_id       INT,
@@ -161,12 +138,10 @@ DECLARE
     v_inv_id INT;
     v_row    RECORD;
 BEGIN
-    -- Validate warehouse exists
     IF NOT EXISTS (SELECT 1 FROM warehouse WHERE id = p_warehouse_id AND is_deleted = FALSE) THEN
         RAISE EXCEPTION 'Warehouse % does not exist or has been deleted.', p_warehouse_id;
     END IF;
 
-    -- Insert inventory header
     INSERT INTO inventory (
         warehouse_id,
         date_started,
@@ -181,14 +156,6 @@ BEGIN
         p_notes
     )
     RETURNING id INTO v_inv_id;
-
-    -- Populate inventory_line from current stock rows
-    -- Filtering logic:
-    --   If p_cell_ids     is given → only those cells
-    --   If p_category_ids is given → only products in those categories
-    --   If p_product_ids  is given → only selected products
-    --   Filters are combined (AND logic)
-    --   If none given → all stock in the warehouse
     FOR v_row IN
         SELECT s.batch_id,
                s.cell_id,
@@ -221,11 +188,6 @@ END;
 $$;
 
 
--- ===========================================================================
--- sp_adjust_stock_from_inventory
--- Called after an inventory is completed.
--- For every line where discrepancy <> 0, updates stock to match actual_qty.
--- ===========================================================================
 CREATE OR REPLACE FUNCTION sp_adjust_stock_from_inventory(
     p_inventory_id INT
 )
@@ -236,13 +198,11 @@ DECLARE
     v_line    RECORD;
     v_user_id INT;
 BEGIN
-    -- Read current user from session (set by middleware)
     BEGIN
         v_user_id := current_setting('app.current_user_id', true)::INT;
     EXCEPTION WHEN OTHERS THEN
         v_user_id := NULL;
     END;
-    -- Validate inventory exists and is completed
     IF NOT EXISTS (
         SELECT 1 FROM inventory
         WHERE  id = p_inventory_id AND status = 'completed'
@@ -267,7 +227,6 @@ BEGIN
         WHERE  batch_id = v_line.batch_id
           AND  cell_id  = v_line.cell_id;
 
-        -- Audit the manual adjustment via the log table directly
         INSERT INTO log (
             user_id,
             action_type,
