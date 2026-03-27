@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useDocuments, useCompleteDocument, useCancelDocument, useDeleteDocument, useWarehouses } from '../../hooks/queries';
 import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
-import { format } from 'date-fns';
-import { uk } from 'date-fns/locale';
 import toast from 'react-hot-toast';
 import { 
   CheckCircle2, XCircle, Search, 
@@ -14,7 +12,7 @@ import {
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
-import { extractError } from '../../utils/formatters';
+import { extractError, formatDate } from '../../utils/formatters';
 
 const STATUS_CONFIG: Record<string, { label: string, icon: any, class: string }> = { 
   draft: { label: 'Чернетка', icon: Clock, class: 'badge-warning' }, 
@@ -229,12 +227,11 @@ export default function DocumentsPage() {
                           <div style={{ fontSize: '0.875rem' }}>
                             {(() => {
                               const dateToUse = doc.date || doc.dateCreated;
-                              if (dateToUse && !isNaN(new Date(dateToUse).getTime())) {
-                                const d = new Date(dateToUse);
+                              if (dateToUse) {
                                 return (
                                   <>
-                                    <div style={{ fontWeight: 700, color: '#1e293b' }}>{format(d, 'dd MMMM yyyy', { locale: uk })}</div>
-                                    <div style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '0.1rem' }}>{format(d, 'HH:mm')}</div>
+                                    <div style={{ fontWeight: 700, color: '#1e293b' }}>{formatDate(dateToUse, 'dd MMMM yyyy')}</div>
+                                    <div style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '0.1rem' }}>{formatDate(dateToUse, 'HH:mm')}</div>
                                   </>
                                 );
                               }

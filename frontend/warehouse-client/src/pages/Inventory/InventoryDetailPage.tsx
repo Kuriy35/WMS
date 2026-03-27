@@ -7,8 +7,7 @@ import {
   ArrowLeft, Check 
 } from 'lucide-react';
 import TableFooter from '../../components/TableFooter';
-import { format } from 'date-fns';
-import { extractError, mapUnit } from '../../utils/formatters';
+import { extractError, mapUnit, formatDate } from '../../utils/formatters';
 
 export default function InventoryDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -172,7 +171,7 @@ export default function InventoryDetailPage() {
                 </div>
                 <div>
                    <label className="form-label" style={{ color: '#64748b', fontWeight: 800, fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.2rem' }}>Дата початку</label>
-                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.8125rem' }}>{format(new Date(inv.dateStarted), 'dd.MM.yyyy - HH:mm')}</div>
+                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: '0.8125rem' }}>{formatDate(inv.dateStarted, 'dd.MM.yyyy - HH:mm')}</div>
                 </div>
                 <div>
                    <label className="form-label" style={{ color: '#64748b', fontWeight: 800, fontSize: '0.6rem', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: '0.2rem' }}>Примітки</label>

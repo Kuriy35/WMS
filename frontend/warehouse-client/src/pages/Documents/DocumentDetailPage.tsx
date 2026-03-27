@@ -1,12 +1,11 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useDocument, useCompleteDocument, useCancelDocument } from '../../hooks/queries';
 import { useAuthStore } from '../../stores/authStore';
-import { format } from 'date-fns';
 import toast from 'react-hot-toast';
 import {
   ArrowLeft, CheckCircle2, XCircle, Clock
 } from 'lucide-react';
-import { mapUnit, extractError } from '../../utils/formatters';
+import { mapUnit, extractError, formatDate } from '../../utils/formatters';
 
 const STATUS_CONFIG: Record<string, { label: string, icon: any, class: string }> = {
   draft: { label: 'Чернетка', icon: Clock, class: 'badge-warning' },
@@ -132,23 +131,15 @@ export default function DocumentDetailPage() {
                </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', color: '#64748b', fontSize: '0.9375rem', marginTop: '0.75rem' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
-                     {(() => {
-                        const dateToUse = doc.date || doc.dateCreated;
-                        if (dateToUse && !isNaN(new Date(dateToUse).getTime())) {
-                          const d = new Date(dateToUse);
-                          const months = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-                          return (
-                            <>
-                              <span>{`${d.getDate().toString().padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`}</span>
-                              <span style={{ opacity: 0.6, fontSize: '0.8125rem', marginLeft: '0.5rem' }}>{format(d, 'HH:mm')}</span>
-                            </>
-                          );
-                        }
-                        return 'НЕ ВИЗНАЧЕНО';
-                     })()}
+                      {doc.date || doc.dateCreated ? (
+                        <>
+                          <span>{formatDate(doc.date || doc.dateCreated, 'dd MMMM yyyy')}</span>
+                          <span style={{ opacity: 0.6, fontSize: '0.8125rem', marginLeft: '0.5rem' }}>{formatDate(doc.date || doc.dateCreated, 'HH:mm')}</span>
+                        </>
+                      ) : 'НЕ ВИЗНАЧЕНО'}
                   </div>
               </div>
-           </div>
+            </div>
         </div>
 
         <div style={{ display: 'flex', gap: '1rem' }}>

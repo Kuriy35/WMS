@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { format } from 'date-fns';
 import { useInventories, useStartInventory, useWarehouses, useStock } from '../../hooks/queries';
 import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
-import { extractError } from '../../utils/formatters';
+import { extractError, formatDate } from '../../utils/formatters';
 import { 
   Search, CheckCircle2, XCircle, Clock,
   ChevronRight, Package
@@ -299,16 +298,12 @@ export default function InventoryPage() {
                         <td><span style={{ fontWeight: 800, color: '#1e293b' }}>{i.warehouseName}</span></td>
                         <td>
                           <div style={{ fontSize: '0.8125rem' }}>
-                            {i.dateStarted && !isNaN(new Date(i.dateStarted).getTime()) ? (
+                            {i.dateStarted ? (
                               <>
                                 <div style={{ fontWeight: 700, color: '#1e293b' }}>
-                                  {(() => {
-                                    const d = new Date(i.dateStarted);
-                                    const months = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-                                    return `${d.getDate().toString().padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
-                                  })()}
+                                  {formatDate(i.dateStarted, 'dd MMMM yyyy')}
                                 </div>
-                                <div style={{ color: '#64748b' }}>{format(new Date(i.dateStarted), 'HH:mm')}</div>
+                                <div style={{ color: '#64748b' }}>{formatDate(i.dateStarted, 'HH:mm')}</div>
                               </>
                             ) : <span style={{ color: '#94a3b8' }}>—</span>}
                           </div>

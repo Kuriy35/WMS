@@ -7,7 +7,6 @@ import {
 import { useDebounce } from '../../hooks/useDebounce';
 import { format } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
-import { mapUnit } from '../../utils/formatters';
 import api from '../../api/client';
 import toast from 'react-hot-toast';
 import { 
@@ -15,6 +14,7 @@ import {
 } from 'lucide-react';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
+import { mapUnit, formatDate } from '../../utils/formatters';
 
 export default function ReportsPage() {
   const [warehouseId, setWarehouseId] = useState<string>('');
@@ -154,7 +154,7 @@ export default function ReportsPage() {
                     onChange={e => setStockSearch(e.target.value)}
                  />
                </div>
-               <button className="btn btn-ghost" style={{ height: '36px', padding: '0 1rem', fontSize: '0.8125rem', color: '#64748b', backgroundColor: '#fff', border: '1px solid #e2e8f0' }} onClick={() => handleExport('/reports/stock-summary/export', `stock_report_${format(new Date(), 'yyyyMMdd')}.csv`, { warehouseId, search: stockSearch })}>
+               <button className="btn btn-ghost" style={{ height: '36px', padding: '0 1rem', fontSize: '0.8125rem', color: '#64748b', backgroundColor: '#fff', border: '1px solid #e2e8f0' }} onClick={() => handleExport('/reports/stock-summary/export', `stock_report_${formatDate(new Date(), 'yyyyMMdd')}.csv`, { warehouseId, search: stockSearch })}>
                  <Download size={14} /> Експорт CSV
                </button>
              </div>
@@ -182,7 +182,9 @@ export default function ReportsPage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {(stockData?.items || []).map((s: any, i: number) => (
+                      {(stockData?.items || []).map((s: any, i: number) => {
+                        const isExpired = s.expiryDate && new Date(s.expiryDate) < new Date();
+                        return (
                         <tr key={i}>
                           <td>
                             <div className="truncate" style={{ fontWeight: 700, maxWidth: '300px', color: '#1e293b' }}>{s.productName}</div>
@@ -199,14 +201,19 @@ export default function ReportsPage() {
                              </div>
                           </td>
                           <td style={{ textAlign: 'right' }}>
-                            {s.isLowStock ? (
+                            {s.expiryDate ? (
+                               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: isExpired ? '#ef4444' : '#1e293b', fontWeight: isExpired ? 800 : 600, fontSize: '0.875rem', justifyContent: 'flex-end' }}>
+                                 {formatDate(s.expiryDate, 'dd.MM.yyyy')}
+                                 {isExpired && <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fee2e2', fontSize: '0.65rem', padding: '0.1rem 0.4rem', fontWeight: 800 }}>ПРОСТРОЧЕНО</span>}
+                               </div>
+                            ) : s.isLowStock ? (
                               <span className="badge" style={{ background: '#fffbeb', color: '#d97706', border: '1px solid #fef3c7', fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase' }}>Низький запас</span>
                             ) : (
                               <span className="badge" style={{ background: '#f0fdf4', color: '#15803d', border: '1px solid #dcfce7' }}>Оптимально</span>
                             )}
                           </td>
                         </tr>
-                      ))}
+                      )})}
                     </tbody>
                   </table>
                 </div>
@@ -310,11 +317,7 @@ export default function ReportsPage() {
                             </td>
                             <td>
                               <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '0.875rem' }}>
-                                {b.expiryDate && !isNaN(new Date(b.expiryDate).getTime()) ? (() => {
-                                  const d = new Date(b.expiryDate);
-                                  const months = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-                                  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-                                })() : '—'}
+                                {formatDate(b.expiryDate, 'dd MMMM yyyy')}
                               </span>
                             </td>
                             <td style={{ textAlign: 'right' }}>
@@ -372,11 +375,7 @@ export default function ReportsPage() {
                             <td>
                               <div style={{ display: 'flex', flexDirection: 'column' }}>
                                  <span style={{ fontWeight: 700, color: '#d97706', fontSize: '0.875rem' }}>
-                                   {b.expiryDate && !isNaN(new Date(b.expiryDate).getTime()) ? (() => {
-                                     const d = new Date(b.expiryDate);
-                                     const months = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-                                     return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
-                                   })() : '—'}
+                                   {formatDate(b.expiryDate, 'dd MMMM yyyy')}
                                  </span>
                                  <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Залишилося днів: {b.daysLeft}</span>
                               </div>
@@ -460,11 +459,7 @@ export default function ReportsPage() {
                           </td>
                           <td>
                             <div style={{ fontSize: '0.8125rem', color: '#64748b' }}>
-                              {d.dateCreated && !isNaN(new Date(d.dateCreated).getTime()) ? (() => {
-                                 const date = new Date(d.dateCreated);
-                                 const months = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня', 'вересня', 'жовтня', 'листопада', 'грудня'];
-                                 return `${date.getDate().toString().padStart(2, '0')} ${months[date.getMonth()]}, ${format(date, 'HH:mm')}`;
-                              })() : '—'}
+                              {formatDate(d.dateCreated, 'dd MMMM, HH:mm')}
                             </div>
                           </td>
                           <td style={{ color: '#1e293b' }}>{d.createdBy}</td>

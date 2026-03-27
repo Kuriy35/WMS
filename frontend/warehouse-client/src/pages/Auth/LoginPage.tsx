@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import api from '../../api/client';
+import { Warehouse } from 'lucide-react';
 import './LoginPage.css';
 
 export default function LoginPage() {
@@ -34,21 +35,21 @@ export default function LoginPage() {
   return (
     <div className="login-container">
       <div className="login-main-content">
-        <div className="login-card-wrapper" style={{ maxWidth: '480px', padding: '3.5rem' }}>
+        <div className="login-card-wrapper" style={{ maxWidth: '440px', padding: '3.5rem' }}>
           <div className="login-branding">
-            <h1 className="login-main-title">Вхід в систему</h1>
-            <p className="login-description-text">Автоматизована система управління складськими запасами</p>
+            <h1 className="login-main-title">WMS</h1>
+            <p className="login-description-text">Автоматизована система управління мережею складів</p>
           </div>
 
           <form onSubmit={handleSubmit} className="login-action-form">
             <div className="input-field-group">
-              <label className="field-label-text">Логін</label>
+              <label className="field-label-text">Ім'я користувача</label>
               <input
                 className="field-input-box"
                 type="text"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                placeholder="Введіть ваш логін"
+                placeholder="Логін"
                 autoComplete="username"
                 required
               />
@@ -77,23 +78,18 @@ export default function LoginPage() {
               {loading ? (
                 <div className="flex-center-gap">
                   <div className="auth-spinner"></div>
-                  <span>АВТОРИЗАЦІЯ</span>
+                  <span>З'єднання...</span>
                 </div>
               ) : (
-                <div className="flex-center-gap">
-                  <span>УВІЙТИ</span>
-                </div>
+                <span>Увійти в систему</span>
               )}
             </button>
           </form>
 
           <footer className="login-card-footer">
-            <p style={{ color: '#94a3b8', fontSize: '0.75rem', marginTop: '1rem' }}>
-              В разі виникнення проблем з доступом, будь ласка, зверніться до вашого системного адміністратора
+            <p className="footer-copyright">
+             WMS v3.2.1-stable
             </p>
-            <div className="login-system-version" style={{ marginTop: '2rem', borderTop: '1px solid #f1f5f9', paddingTop: '1.5rem', opacity: 0.6 }}>
-              Ver v3.2.1-stable
-            </div>
           </footer>
         </div>
       </div>

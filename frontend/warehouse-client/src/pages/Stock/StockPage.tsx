@@ -3,7 +3,7 @@ import { useStock, useWarehouses, useBatches } from '../../hooks/queries';
 import { useDebounce } from '../../hooks/useDebounce';
 import TableFooter from '../../components/TableFooter';
 import TableSkeleton from '../../components/TableSkeleton';
-import { mapUnit } from '../../utils/formatters';
+import { mapUnit, formatDate } from '../../utils/formatters';
 
 function BatchDetails({ productId, warehouseId }: { productId: number, warehouseId?: number, productName: string, sku: string }) {
   const { data, isLoading } = useBatches(productId, warehouseId);
@@ -45,7 +45,7 @@ function BatchDetails({ productId, warehouseId }: { productId: number, warehouse
                   <td style={{ verticalAlign: 'middle' }}>
                     {b.expiryDate ? (
                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: isExpired ? '#ef4444' : '#1e293b', fontWeight: isExpired ? 800 : 600, fontSize: '0.875rem' }}>
-                         {b.expiryDate}
+                         {formatDate(b.expiryDate, 'dd.MM.yyyy')}
                          {isExpired && <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fee2e2', fontSize: '0.65rem', padding: '0.1rem 0.4rem', fontWeight: 800 }}>ПРОСТРОЧЕНО</span>}
                        </div>
                     ) : (
