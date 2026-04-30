@@ -188,7 +188,7 @@ export default function StockPage() {
                 </div>
               )}
               <table className="table-premium">
-                <thead>
+                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                   <tr>
                     <th style={{ width: '400px' }}>Назва товару</th>
                     <th>Склад</th>

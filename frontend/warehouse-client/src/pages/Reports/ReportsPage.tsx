@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { 
   useStockSummary, useExpiringBatches, useExpiredBatchesReport, 
   useCellUtilization, useDocumentHistory, 
@@ -17,12 +18,13 @@ import TableFooter from '../../components/TableFooter';
 import { mapUnit, formatDate } from '../../utils/formatters';
 
 export default function ReportsPage() {
+  const navigate = useNavigate();
   const [warehouseId, setWarehouseId] = useState<string>('');
   
   const [stockSearch, setStockSearch] = useState('');
   const debouncedStockSearch = useDebounce(stockSearch, 300);
   const [stockPage, setStockPage] = useState(1);
-  const [stockPageSize, setStockPageSize] = useState(10); // Standardized to 10
+  const [stockPageSize, setStockPageSize] = useState(10);
   
   const [expiredPage, setExpiredPage] = useState(1);
   const [expiredPageSize] = useState(10); 
@@ -172,7 +174,7 @@ export default function ReportsPage() {
                     </div>
                   )}
                   <table className="table-premium">
-                    <thead>
+                    <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                       <tr>
                         <th>Назва товару</th>
                         <th>Артикул</th>
@@ -204,12 +206,12 @@ export default function ReportsPage() {
                             {s.expiryDate ? (
                                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', color: isExpired ? '#ef4444' : '#1e293b', fontWeight: isExpired ? 800 : 600, fontSize: '0.875rem', justifyContent: 'flex-end' }}>
                                  {formatDate(s.expiryDate, 'dd.MM.yyyy')}
-                                 {isExpired && <span className="badge" style={{ background: '#fef2f2', color: '#ef4444', border: '1px solid #fee2e2', fontSize: '0.65rem', padding: '0.1rem 0.4rem', fontWeight: 800 }}>ПРОСТРОЧЕНО</span>}
+                                 {isExpired && <span className="badge" style={{ background: '#000', color: '#fff', border: '1px solid #000', fontSize: '0.65rem', padding: '0.1rem 0.4rem', fontWeight: 800 }}>ПРОСТРОЧЕНО</span>}
                                </div>
                             ) : s.isLowStock ? (
-                              <span className="badge" style={{ background: '#fffbeb', color: '#d97706', border: '1px solid #fef3c7', fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase' }}>Низький запас</span>
+                              <span className="badge" style={{ background: '#e4e4e7', color: '#000', border: '1px solid #d4d4d8', fontSize: '0.65rem', fontWeight: 700, textTransform: 'uppercase' }}>Низький запас</span>
                             ) : (
-                              <span className="badge" style={{ background: '#f0fdf4', color: '#15803d', border: '1px solid #dcfce7' }}>Оптимально</span>
+                              <span className="badge" style={{ background: '#f4f4f5', color: '#000', border: '1px solid #e4e4e7' }}>Оптимально</span>
                             )}
                           </td>
                         </tr>
@@ -249,6 +251,11 @@ export default function ReportsPage() {
                       axisLine={false}
                       tickLine={false}
                       tick={{ fill: '#64748b', fontSize: 11 }}
+                      interval={0}
+                      angle={-45}
+                      textAnchor="end"
+                      height={60}
+                      dy={5}
                     />
                     <YAxis
                       axisLine={false}
@@ -262,7 +269,7 @@ export default function ReportsPage() {
                     />
                     <Bar dataKey="utilizationPct" radius={[4, 4, 0, 0]} barSize={40}>
                        {cellUtil.map((entry: any, index: number) => (
-                         <Cell key={`cell-${index}`} fill={entry.utilizationPct > 85 ? '#ef4444' : entry.utilizationPct > 65 ? '#f59e0b' : '#3b82f6'} />
+                         <Cell key={`cell-${index}`} fill={entry.utilizationPct > 85 ? '#000' : entry.utilizationPct > 65 ? '#52525b' : '#a1a1aa'} />
                        ))}
                     </Bar>
                   </BarChart>
@@ -274,7 +281,7 @@ export default function ReportsPage() {
               )
             ) : (
               <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', border: '1px dashed #e2e8f0', borderRadius: '12px', background: '#f8fafc' }}>
-                <p style={{ color: '#94a3b8', fontWeight: 600 }}>Виберіть топологію складу для візуалізації щільності</p>
+                <p style={{ color: '#94a3b8', fontWeight: 600 }}>Виберіть склад для візуалізації щільності</p>
               </div>
             )}
           </div>
@@ -373,8 +380,8 @@ export default function ReportsPage() {
                               </div>
                             </td>
                             <td>
-                              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                 <span style={{ fontWeight: 700, color: '#d97706', fontSize: '0.875rem' }}>
+                               <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                 <span style={{ fontWeight: 700, color: '#000', fontSize: '0.875rem' }}>
                                    {formatDate(b.expiryDate, 'dd MMMM yyyy')}
                                  </span>
                                  <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Залишилося днів: {b.daysLeft}</span>
@@ -444,7 +451,7 @@ export default function ReportsPage() {
                     </thead>
                     <tbody>
                       {(docData?.items || []).map((d: any) => (
-                        <tr key={d.id}>
+                        <tr key={d.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/documents/${d.id}`)}>
                           <td style={{ textTransform: 'capitalize', color: '#1e293b', fontWeight: 500 }}>
                             {d.type === 'inbound' ? 'Прихід' : d.type === 'outbound' ? 'Відвантаження' : d.type === 'transfer' ? 'Переміщення' : (d.type === 'write_off' || d.type === 'writeoff') ? 'Списання' : d.type.replace('_', ' ')}
                           </td>

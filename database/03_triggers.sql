@@ -31,7 +31,7 @@ BEGIN
 
                 IF COALESCE(v_free, 0) < det.quantity * v_unit_vol THEN
                     RAISE EXCEPTION
-                        'Inbound: not enough free volume in cell % (need %, available %)',
+                        'Недостатньо вільного місця в комірці % (потрібно %, доступно %)',
                         det.cell_dst_id,
                         det.quantity * v_unit_vol,
                         COALESCE(v_free, 0);
@@ -143,9 +143,12 @@ BEGIN
                 WHERE  dd.document_id = NEW.id
             LOOP
                 IF NEW.type = 'inbound' THEN
-                    SELECT quantity INTO v_qty FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                    SELECT quantity INTO v_qty 
+                    FROM stock 
+                    WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
                     IF COALESCE(v_qty, 0) = det.quantity THEN
-                        DELETE FROM stock WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
+                        DELETE FROM stock 
+                        WHERE batch_id = det.batch_id AND cell_id = det.cell_dst_id;
                     ELSE
                         UPDATE stock
                         SET    quantity   = quantity - det.quantity,
@@ -190,7 +193,7 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_update_stock
+CREATE OR REPLACE TRIGGER trg_update_stock
 BEFORE UPDATE OF status ON document
 FOR EACH ROW
 EXECUTE FUNCTION fn_update_stock();
@@ -208,7 +211,7 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_complete_inventory
+CREATE OR REPLACE TRIGGER trg_complete_inventory
 AFTER UPDATE OF status ON inventory
 FOR EACH ROW
 EXECUTE FUNCTION fn_complete_inventory();
@@ -270,35 +273,35 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_audit_log_document
+CREATE OR REPLACE TRIGGER trg_audit_log_document
 AFTER INSERT OR UPDATE OR DELETE ON document
 FOR EACH ROW EXECUTE FUNCTION fn_audit_log();
 
-CREATE TRIGGER trg_audit_log_document_detail
+CREATE OR REPLACE TRIGGER trg_audit_log_document_detail
 AFTER INSERT OR UPDATE OR DELETE ON document_detail
 FOR EACH ROW EXECUTE FUNCTION fn_audit_log();
 
-CREATE TRIGGER trg_audit_log_inventory
+CREATE OR REPLACE TRIGGER trg_audit_log_inventory
 AFTER INSERT OR UPDATE OR DELETE ON inventory
 FOR EACH ROW EXECUTE FUNCTION fn_audit_log();
 
-CREATE TRIGGER trg_audit_log_inventory_line
+CREATE OR REPLACE TRIGGER trg_audit_log_inventory_line
 AFTER INSERT OR UPDATE OR DELETE ON inventory_line
 FOR EACH ROW EXECUTE FUNCTION fn_audit_log();
 
-CREATE TRIGGER trg_audit_log_stock
+CREATE OR REPLACE TRIGGER trg_audit_log_stock
 AFTER INSERT OR UPDATE OR DELETE ON stock
 FOR EACH ROW EXECUTE FUNCTION fn_audit_log();
 
-CREATE TRIGGER trg_audit_log_product
+CREATE OR REPLACE TRIGGER trg_audit_log_product
 AFTER INSERT OR UPDATE OR DELETE ON product
 FOR EACH ROW EXECUTE FUNCTION fn_audit_log();
 
-CREATE TRIGGER trg_audit_log_batch
+CREATE OR REPLACE TRIGGER trg_audit_log_batch
 AFTER INSERT OR UPDATE OR DELETE ON batch
 FOR EACH ROW EXECUTE FUNCTION fn_audit_log();
 
-CREATE TRIGGER trg_audit_log_user
+CREATE OR REPLACE TRIGGER trg_audit_log_user
 AFTER INSERT OR UPDATE OR DELETE ON app_user
 FOR EACH ROW EXECUTE FUNCTION fn_audit_log();
 
@@ -313,11 +316,11 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_auto_updated_at_counterparty
+CREATE OR REPLACE TRIGGER trg_auto_updated_at_counterparty
 BEFORE UPDATE ON counterparty
 FOR EACH ROW EXECUTE FUNCTION fn_auto_updated_at();
 
-CREATE TRIGGER trg_auto_updated_at_stock
+CREATE OR REPLACE TRIGGER trg_auto_updated_at_stock
 BEFORE UPDATE ON stock
 FOR EACH ROW EXECUTE FUNCTION fn_auto_updated_at();
 
@@ -334,13 +337,13 @@ BEGIN
     WHERE cell_id = NEW.id;
 
     IF NEW.max_capacity < COALESCE(v_load, 0) THEN
-        RAISE EXCEPTION 'Cannot reduce max_capacity to %: current load is %', NEW.max_capacity, v_load;
+        RAISE EXCEPTION 'Неможливо зменшити максимальну місткість до %: поточне завантаження становить %', NEW.max_capacity, v_load;
     END IF;
     RETURN NEW;
 END;
 $$;
 
-CREATE TRIGGER trg_check_cell_capacity
+CREATE OR REPLACE TRIGGER trg_check_cell_capacity
 BEFORE UPDATE OF max_capacity ON storage_cell
 FOR EACH ROW
 EXECUTE FUNCTION fn_check_cell_capacity();
@@ -351,13 +354,13 @@ LANGUAGE plpgsql
 AS $$
 BEGIN
     IF EXISTS (SELECT 1 FROM stock WHERE cell_id = OLD.id AND quantity > 0) THEN
-        RAISE EXCEPTION 'Cannot delete storage cell "%" as it contains active stock', OLD.name;
+        RAISE EXCEPTION 'Неможливо видалити комірку "%", оскільки вона містить активний товар', OLD.name;
     END IF;
     RETURN OLD;
 END;
 $$;
 
-CREATE TRIGGER trg_check_cell_delete
+CREATE OR REPLACE TRIGGER trg_check_cell_delete
 BEFORE DELETE ON storage_cell
 FOR EACH ROW
 EXECUTE FUNCTION fn_check_cell_delete();
@@ -422,7 +425,7 @@ BEGIN
 END;
 $$;
 
-CREATE TRIGGER trg_sync_reservation_detail
+CREATE OR REPLACE TRIGGER trg_sync_reservation_detail
 AFTER INSERT OR UPDATE OR DELETE ON document_detail
 FOR EACH ROW
 EXECUTE FUNCTION fn_sync_reservation_detail();
@@ -447,12 +450,12 @@ END;
 $$;
 
 DROP TRIGGER IF EXISTS trg_sync_reservation_doc ON "document";
-CREATE TRIGGER trg_sync_reservation_doc_upd
+CREATE OR REPLACE TRIGGER trg_sync_reservation_doc_upd
 AFTER UPDATE OF status ON "document"
 FOR EACH ROW
 EXECUTE FUNCTION fn_sync_reservation_doc();
 
-CREATE TRIGGER trg_sync_reservation_doc_del
+CREATE OR REPLACE TRIGGER trg_sync_reservation_doc_del
 BEFORE DELETE ON "document"
 FOR EACH ROW
 EXECUTE FUNCTION fn_sync_reservation_doc();

@@ -62,9 +62,10 @@ export default function WarehouseDetailPage() {
   const { data: stockData, isFetching: isStockFetching } = useStock(warehouseId, undefined, undefined, stockPage, 10, debouncedStockSearch);
   const { data: inventory = [], isFetching: isInventoryFetching } = useWarehouseInventory(warehouseId);
 
-  const [cellPage, setCellPage] = useState(1);
+  const [utilPage, setUtilPage] = useState(1);
+  const [managePage, setManagePage] = useState(1);
   const cellPageSize = 10;
-  const paginatedInventory = inventory.slice((cellPage - 1) * cellPageSize, cellPage * cellPageSize);
+  const paginatedInventory = inventory.slice((utilPage - 1) * cellPageSize, utilPage * cellPageSize);
 
   const [isCellModalOpen, setIsCellModalOpen] = useState(false);
   const [editingCell, setEditingCell] = useState<any>(null);
@@ -105,7 +106,7 @@ export default function WarehouseDetailPage() {
         const loadInfo = inventory.find((cl: any) => cl.cellId === editingCell.id);
         const currentLoad = loadInfo?.currentLoad || 0;
         if (Number(cellForm.maxCapacity) < currentLoad) {
-          toast.error(`Constraint Violation: Capacity cannot be adjusted below current volumetric load (${currentLoad} m³).`);
+          toast.error(`Неможливо зменшити місткість нижче поточного завантаження (${currentLoad} м³).`);
           return;
         }
 
@@ -309,7 +310,7 @@ export default function WarehouseDetailPage() {
           )}
         </div>
         <div style={{ borderTop: '1px solid #e2e8f0', background: '#fff', marginTop: 'auto', flexShrink: 0 }}>
-           <TableFooter page={cellPage} pageSize={10} totalCount={inventory.length} onPageChange={setCellPage} />
+           <TableFooter page={utilPage} pageSize={10} totalCount={inventory.length} onPageChange={setUtilPage} />
         </div>
       </div>
 
@@ -337,7 +338,7 @@ export default function WarehouseDetailPage() {
                   </tr>
                 </thead>
                 <tbody>
-                    {warehouse.cells?.slice((cellPage - 1) * 10, cellPage * 10).map((cell: any) => (
+                    {warehouse.cells?.slice((managePage - 1) * 10, managePage * 10).map((cell: any) => (
                     <tr key={cell.id} style={{ height: '47.5px' }}>
                       <td style={{ padding: '0 1rem' }}><span style={{ fontWeight: 700, color: '#1e293b' }}>{cell.name}</span></td>
                       <td style={{ padding: '0 1rem', color: '#2563eb', fontWeight: 800 }}>{cell.maxCapacity} <span style={{ fontSize: '0.75rem', fontWeight: 500, color: '#94a3b8' }}>м³</span></td>
@@ -364,7 +365,7 @@ export default function WarehouseDetailPage() {
               </table>
             </div>
             <div style={{ borderTop: '1px solid #e2e8f0', background: '#fff', marginTop: 'auto', flexShrink: 0, height: '54px', boxSizing: 'border-box', display: 'flex', alignItems: 'center' }}>
-              <TableFooter compact page={cellPage} pageSize={10} totalCount={warehouse.cells?.length || 0} onPageChange={setCellPage} />
+              <TableFooter compact page={managePage} pageSize={10} totalCount={warehouse.cells?.length || 0} onPageChange={setManagePage} />
             </div>
           </div>
         </div>

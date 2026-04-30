@@ -3,25 +3,20 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../stores/authStore';
 import { useLogout, useUpdateProfile, useChangePassword } from '../../hooks/queries';
 import toast from 'react-hot-toast';
-import { 
-  Warehouse, Folders, Package, Users, 
-  FileText, ClipboardCheck, Database, TrendingUp, 
-  Settings, History, LayoutGrid
-} from 'lucide-react';
 import './Layout.css';
 
 const navItems = [
-  { to: '/',              label: 'Головна',       icon: LayoutGrid,     roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/warehouses',    label: 'Склади',        icon: Warehouse,      roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/categories',    label: 'Категорії',     icon: Folders,        roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/products',      label: 'Товари',        icon: Package,        roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/counterparties',label: 'Контрагенти',   icon: Users,          roles: ['admin', 'manager', 'accountant'] },
-  { to: '/documents',     label: 'Документи',     icon: FileText,       roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/inventories',   label: 'Інвентаризація', icon: ClipboardCheck, roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/stock',         label: 'Запаси',        icon: Database,       roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
-  { to: '/reports',       label: 'Звіти',         icon: TrendingUp,     roles: ['admin', 'manager', 'accountant'] },
-  { to: '/admin',         label: 'Налаштування',  icon: Settings,       roles: ['admin'] },
-  { to: '/admin/logs',    label: 'Логи системи',  icon: History,        roles: ['admin'] },
+  { to: '/',              label: 'Головна',       roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/warehouses',    label: 'Склади',        roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/categories',    label: 'Категорії',     roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/products',      label: 'Товари',        roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/counterparties',label: 'Контрагенти',   roles: ['admin', 'manager', 'accountant'] },
+  { to: '/documents',     label: 'Документи',     roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/inventories',   label: 'Інвентаризація', roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/stock',         label: 'Запаси',        roles: ['admin', 'manager', 'accountant', 'storekeeper'] },
+  { to: '/reports',       label: 'Звіти',         roles: ['admin', 'manager', 'accountant'] },
+  { to: '/admin',         label: 'Налаштування',  roles: ['admin'] },
+  { to: '/admin/logs',    label: 'Логи',          roles: ['admin'] },
 ];
 
 function PasswordChangeSection() {
@@ -47,11 +42,11 @@ function PasswordChangeSection() {
 
   if (!isOpen) {
     return (
-      <div style={{ borderTop: '1px solid #e2e8f0', paddingTop: '1.5rem', marginTop: '1rem' }}>
+      <div style={{ borderTop: '1px solid var(--border-strong)', paddingTop: '1.5rem', marginTop: '1.5rem' }}>
         <button 
           type="button" 
           className="btn btn-ghost" 
-          style={{ width: '100%', justifyContent: 'center', gap: '0.75rem', height: '40px', fontWeight: 700, fontSize: '0.8rem', backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', color: '#64748b' }}
+          style={{ width: '100%', height: '40px' }}
           onClick={() => setIsOpen(true)}
         >
           ЗМІНИТИ ПАРОЛЬ
@@ -61,27 +56,27 @@ function PasswordChangeSection() {
   }
 
   return (
-    <div style={{ padding: '2rem 2.5rem', background: '#f8fafc', borderTop: '1px solid #e2e8f0', margin: '2rem -2.5rem -2rem' }}>
-      <h3 style={{ fontSize: '0.8rem', fontWeight: 800, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px' }}>
-        Безпека доступу
+    <div style={{ padding: '1.5rem', background: 'var(--bg-muted)', border: '1px solid var(--border)', marginTop: '1.5rem' }}>
+      <h3 style={{ fontSize: '0.85rem', fontWeight: 800, marginBottom: '1.25rem', textTransform: 'uppercase' }}>
+        Заміна пароля
       </h3>
-      <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.25rem' }}>
-        <div style={{ gridColumn: 'span 2' }}>
-          <label className="form-label" style={{ fontSize: '0.65rem' }}>ПОТОЧНИЙ ПАРОЛЬ</label>
-          <input className="input" type="password" required value={form.currentPassword} onChange={e => setForm(f => ({...f, currentPassword: e.target.value}))} />
+      <form onSubmit={handleSubmit} style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '1rem' }}>
+        <div>
+          <label className="form-label">Поточний пароль</label>
+          <input className="input" style={{ width: '100%' }} type="password" required value={form.currentPassword} onChange={e => setForm(f => ({...f, currentPassword: e.target.value}))} />
         </div>
         <div>
-          <label className="form-label" style={{ fontSize: '0.65rem' }}>НОВИЙ ПАРОЛЬ</label>
-          <input className="input" type="password" required value={form.newPassword} onChange={e => setForm(f => ({...f, newPassword: e.target.value}))} />
+          <label className="form-label">Новий пароль</label>
+          <input className="input" style={{ width: '100%' }} type="password" required value={form.newPassword} onChange={e => setForm(f => ({...f, newPassword: e.target.value}))} />
         </div>
         <div>
-          <label className="form-label" style={{ fontSize: '0.65rem' }}>ПІДТВЕРДЖЕННЯ</label>
-          <input className="input" type="password" required value={form.confirmPassword} onChange={e => setForm(f => ({...f, confirmPassword: e.target.value}))} />
+          <label className="form-label">Підтвердження</label>
+          <input className="input" style={{ width: '100%' }} type="password" required value={form.confirmPassword} onChange={e => setForm(f => ({...f, confirmPassword: e.target.value}))} />
         </div>
-        <div style={{ gridColumn: 'span 2', display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
-          <button type="button" className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0' }} onClick={() => setIsOpen(false)}>Скасувати</button>
+        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '0.5rem' }}>
+          <button type="button" className="btn btn-ghost" onClick={() => setIsOpen(false)}>Скасувати</button>
           <button className="btn btn-primary" type="submit" disabled={changePassword.isPending}>
-            {changePassword.isPending ? <div className="spinner-sm"></div> : 'Оновити пароль'}
+            {changePassword.isPending ? 'Оновлення...' : 'Оновити'}
           </button>
         </div>
       </form>
@@ -129,11 +124,12 @@ export default function Layout() {
 
   return (
     <div className="layout">
-      <aside className="sidebar">
-        <div className="sidebar-logo">
-           <span>СИСТЕМА СКЛАДУ</span>
+      {/* Top Navigation */}
+      <header className="top-navbar">
+        <div className="top-brand">
+           <span className="brand-title">WMS</span>
         </div>
-        <nav className="sidebar-nav">
+        <nav className="top-nav-links">
           {visibleNavItems.map(item => (
             <NavLink
               key={item.to}
@@ -141,91 +137,80 @@ export default function Layout() {
               end={item.to === '/' || item.to === '/admin'}
               className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
             >
-              {({ isActive }) => (
-                <span style={{ fontWeight: isActive ? 'bold' : 'normal' }}>{item.label}</span>
-              )}
+              {item.label}
             </NavLink>
           ))}
         </nav>
-        <div className="sidebar-footer">
-          <div className="user-info" onClick={() => setIsProfileModalOpen(true)} style={{ cursor: 'pointer' }}>
+        <div className="top-user-area">
+          <div className="user-info" onClick={() => setIsProfileModalOpen(true)}>
              <div className="user-details">
-               <span className="user-name">{user?.fullName || 'КОРИСТУВАЧ'}</span>
+               <span className="user-name">{user?.fullName || 'АНОНІМ'}</span>
                <span className="user-role">
-                  {user?.role === 'admin' ? 'Адміністратор' : 
-                   user?.role === 'manager' ? 'Менеджер' : 
-                   user?.role === 'accountant' ? 'Бухгалтер' : 
-                   user?.role === 'storekeeper' ? 'Комірник' : 'ГіСТЬ'}
+                  {user?.role === 'admin' ? 'АДМІНІСТРАТОР' : 
+                   user?.role === 'manager' ? 'МЕНЕДЖЕР' : 
+                   user?.role === 'accountant' ? 'БУХГАЛТЕР' : 
+                   user?.role === 'storekeeper' ? 'КОМІРНИК' : 'ГІСТЬ'}
                </span>
             </div>
           </div>
           <button className="logout-btn" onClick={handleLogout}>
-            ВИЙТИ З СИСТЕМИ
+            ВИХІД
           </button>
         </div>
-      </aside>
-      <main className="main-content">
-        <Outlet />
+      </header>
+
+      <main className="main-wrapper">
+        <div className="main-content">
+          <Outlet />
+        </div>
       </main>
 
       {/* Profile Modal */}
       {isProfileModalOpen && (
-        <div style={{ position: 'fixed', inset: 0, backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(12px)', zIndex: 3000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="card glass-dark" style={{ width: '100%', maxWidth: '600px', margin: '1rem', position: 'relative', padding: '2.5rem', border: 'none', boxShadow: 'var(--shadow-lg)', overflow: 'hidden' }}>
-            <button onClick={() => setIsProfileModalOpen(false)} style={{ position: 'absolute', top: '1.5rem', right: '1.5rem', background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontWeight: 700 }}>
-              Закрити
+        <div className="modal-overlay">
+          <div className="card" style={{ width: '100%', maxWidth: '500px', position: 'relative', padding: '2rem' }}>
+            <button className="modal-close-btn" onClick={() => setIsProfileModalOpen(false)}>
+              ✕
             </button>
             
-            <div style={{ marginBottom: '2.5rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', marginBottom: '0.75rem' }}>
-                 <h2 style={{ fontSize: '1.5rem', fontWeight: 900, margin: 0 }}>Профіль користувача</h2>
-              </div>
-              <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)', fontWeight: 500 }}>Керування вашими персональними даними в системі</p>
+            <div style={{ marginBottom: '2rem', borderBottom: '2px solid #000', paddingBottom: '1rem' }}>
+              <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0 0 0.5rem 0', textTransform: 'uppercase' }}>Профіль</h2>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Особисті дані користувача</p>
             </div>
 
-            <form onSubmit={handleProfileSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <label className="form-label" style={{ fontWeight: 800, fontSize: '0.7rem' }}>ЛОГІН</label>
-                    <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.5rem', fontSize: '0.875rem' }}>
-                      <span style={{ fontWeight: 700, color: '#475569' }}>@{user?.username}</span>
-                      <div style={{ fontSize: '0.65rem', color: '#64748b', marginTop: '0.2rem', fontWeight: 600 }}>Системний ідентифікатор</div>
+            <form onSubmit={handleProfileSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+                <div style={{ display: 'flex', gap: '1rem' }}>
+                  <div style={{ flex: 1 }}>
+                    <label className="form-label">ІДЕНТИФІКАТОР</label>
+                    <div className="input" style={{ backgroundColor: 'var(--bg-muted)' }}>
+                      <span style={{ fontWeight: 700 }}>@{user?.username}</span>
                     </div>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                    <label className="form-label" style={{ fontWeight: 800, fontSize: '0.7rem' }}>РОЛЬ</label>
-                    <div style={{ padding: '0.75rem 1rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '0.5rem', fontSize: '0.875rem' }}>
-                       <span style={{ fontWeight: 700, color: '#475569' }}>
-                         {user?.role === 'admin' ? 'Адміністратор' : 
-                          user?.role === 'manager' ? 'Менеджер' : 
-                          user?.role === 'accountant' ? 'Бухгалтер' : 
-                          user?.role === 'storekeeper' ? 'Комірник' : user?.role || '-'}
-                       </span>
-                       <div style={{ fontSize: '0.65rem', color: '#64748b', marginTop: '0.2rem', fontWeight: 600 }}>Рівень доступу</div>
+                  <div style={{ flex: 1 }}>
+                    <label className="form-label">РІВЕНЬ ДОСТУПУ</label>
+                    <div className="input" style={{ backgroundColor: 'var(--bg-muted)' }}>
+                       <span style={{ fontWeight: 700 }}>{user?.role?.toUpperCase()}</span>
                     </div>
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5rem' }}>
-                  <div>
-                    <label className="form-label" style={{ fontWeight: 800, fontSize: '0.7rem' }}>ПОВНЕ ІМ'Я</label>
-                    <input className="input" required value={profileForm.fullName} onChange={e => setProfileForm(f => ({...f, fullName: e.target.value}))} />
-                  </div>
-                  <div>
-                    <label className="form-label" style={{ fontWeight: 800, fontSize: '0.7rem' }}>ЕЛЕКТРОННА ПОШТА</label>
-                    <input className="input" type="email" required value={profileForm.email} onChange={e => setProfileForm(f => ({...f, email: e.target.value}))} />
                   </div>
                 </div>
 
                 <div>
-                  <label className="form-label" style={{ fontWeight: 800, fontSize: '0.7rem' }}>НОМЕР ТЕЛЕФОНУ</label>
-                  <input className="input" type="tel" value={profileForm.phone} onChange={e => setProfileForm(f => ({...f, phone: e.target.value}))} />
+                  <label className="form-label">ПОВНЕ ІМ'Я</label>
+                  <input className="input" style={{ width: '100%' }} required value={profileForm.fullName} onChange={e => setProfileForm(f => ({...f, fullName: e.target.value}))} />
+                </div>
+                <div>
+                  <label className="form-label">ЕЛЕКТРОННА ПОШТА</label>
+                  <input className="input" style={{ width: '100%' }} type="email" required value={profileForm.email} onChange={e => setProfileForm(f => ({...f, email: e.target.value}))} />
+                </div>
+                <div>
+                  <label className="form-label">КОНТАКТНИЙ НОМЕР</label>
+                  <input className="input" style={{ width: '100%' }} type="tel" value={profileForm.phone} onChange={e => setProfileForm(f => ({...f, phone: e.target.value}))} />
                 </div>
 
-                <div style={{ display: 'flex', gap: '1rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
-                  <button type="button" className="btn btn-ghost" style={{ backgroundColor: '#fff', border: '1px solid #e2e8f0' }} onClick={() => setIsProfileModalOpen(false)}>Скасувати</button>
+                <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', marginTop: '1rem' }}>
+                  <button type="button" className="btn btn-ghost" onClick={() => setIsProfileModalOpen(false)}>СКАСУВАТИ</button>
                   <button className="btn btn-primary" type="submit" disabled={updateProfile.isPending}>
-                    {updateProfile.isPending ? <div className="spinner-sm"></div> : 'Зберегти зміни'}
+                    {updateProfile.isPending ? 'ЗБЕРЕЖЕННЯ...' : 'ЗБЕРЕГТИ'}
                   </button>
                 </div>
             </form>

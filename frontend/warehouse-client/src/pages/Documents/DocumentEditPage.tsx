@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCreateDocument, useWarehouses, useCounterparties, useBatches, useWarehouse, useProducts } from '../../hooks/queries';
 import { useAuthStore } from '../../stores/authStore';
@@ -32,6 +32,7 @@ interface LineItemState {
 
 export default function DocumentEditPage() {
   const [step, setStep] = useState<Step>(1);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [type, setType] = useState<string>('inbound');
   const [warehouseSrcId, setWarehouseSrcId] = useState<string>('');
   const [warehouseDstId, setWarehouseDstId] = useState<string>('');
@@ -212,6 +213,15 @@ export default function DocumentEditPage() {
     ]);
   };
 
+  useEffect(() => {
+    if (scrollRef.current && details.length > 1) {
+      scrollRef.current.scrollTo({
+        top: scrollRef.current.scrollHeight,
+        behavior: 'smooth'
+      });
+    }
+  }, [details.length]);
+
   const removeRow = (index: number) => {
     setDetails((rows) => (rows.length > 1 ? rows.filter((_, i) => i !== index) : rows));
   };
@@ -391,7 +401,7 @@ export default function DocumentEditPage() {
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1.5rem', background: '#f8fafc', padding: '1.5rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
               <div>
                 <label className="form-label" style={{ color: '#475569', fontWeight: 600, fontSize: '0.875rem', marginBottom: '0.5rem' }}>Тип документа</label>
-                <select className="input" value={type} onChange={(e) => setType(e.target.value)} style={{ width: '100%', height: '36px', fontSize: '0.875rem', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#fff' }}>
+                <select className="input" value={type} onChange={(e) => setType(e.target.value)} style={{ width: '100%', minHeight: '38px', height: 'auto', padding: '0.25rem 0.5rem', fontSize: '0.875rem', border: '1px solid #e2e8f0', borderRadius: '8px', background: '#fff' }}>
                   <option value="inbound">Прибуття товару</option>
                   <option value="outbound">Відвантаження товару</option>
                   <option value="transfer">Переміщення між складами</option>
@@ -481,7 +491,7 @@ export default function DocumentEditPage() {
 
           {step === 2 && (
             <div>
-              <div className="table-scroll" style={{ marginBottom: '3rem', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden' }}>
+              <div className="table-scroll" ref={scrollRef} style={{ marginBottom: '3rem', border: '1px solid #e2e8f0', borderRadius: '12px', overflowY: 'auto', maxHeight: '420px', minHeight: 'auto', position: 'relative' }}>
                 <table className="table-premium">
                   <thead style={{ background: '#f8fafc' }}>
                     <tr>
@@ -507,9 +517,9 @@ export default function DocumentEditPage() {
                             {isInbound ? (
                               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
                                 <div style={{ fontSize: '0.75rem', display: 'flex', gap: '1rem', marginBottom: '0.2rem' }}>
-                                  <span style={{ color: '#0f172a', fontWeight: 800 }}>Доступно: {d.availableQty ?? 0} {d.unit}</span>
-                                  <span style={{ color: '#64748b', fontWeight: 600 }}>Резерв: {d.reservedQty ?? 0} {d.unit}</span>
-                                  <span style={{ color: '#94a3b8' }}>Фіз: {d.physicalQty ?? 0} {d.unit}</span>
+                                  <span style={{ color: '#0f172a', fontWeight: 800 }}>Доступно: {d.availableQty ?? 0} {mapUnit(d.unit)}</span>
+                                  <span style={{ color: '#64748b', fontWeight: 600 }}>Резерв: {d.reservedQty ?? 0} {mapUnit(d.unit)}</span>
+                                  <span style={{ color: '#94a3b8' }}>Фіз: {d.physicalQty ?? 0} {mapUnit(d.unit)}</span>
                                 </div>
                                 <Select
                                   styles={customSelectStyles}

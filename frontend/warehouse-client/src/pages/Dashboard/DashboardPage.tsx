@@ -3,7 +3,7 @@ import { useDashboard, useLowStock, useExpiredBatchesReport, useExpiringBatches,
 import { useNavigate } from 'react-router-dom';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell as BarCell, CartesianGrid } from 'recharts';
 import { format } from 'date-fns';
-import { Warehouse, Package, Calendar, ShieldCheck, ShieldAlert, CheckCircle2, History, FileText } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, History } from 'lucide-react';
 import { mapUnit } from '../../utils/formatters';
 import TableSkeleton from '../../components/TableSkeleton';
 import TableFooter from '../../components/TableFooter';
@@ -88,25 +88,10 @@ export default function DashboardPage() {
              </strong> синхронізовано
           </p>
         </div>
-        
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-           <div className="card" style={{ padding: '0.5rem 1rem', display: 'flex', alignItems: 'center', gap: '1rem', background: '#fff' }}>
-              <Calendar size={18} style={{ color: '#64748b' }} />
-              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#64748b', textTransform: 'uppercase' }}>Поточна дата</span>
-                  <div style={{ fontSize: '0.875rem', fontWeight: 700 }}>
-                    {(() => { const d = new Date(); return `${d.getDate().toString().padStart(2,'0')} ${months[d.getMonth()]} ${d.getFullYear()}`; })()}
-                  </div>
-              </div>
-           </div>
-        </div>
       </div>
 
-      <div className="stats-grid" style={{ marginBottom: '3rem' }}>
-        <button className="card premium-stat" onClick={() => navigate('/warehouses')}>
-           <div className="stat-icon-wrapper" style={{ background: 'rgba(59, 130, 246, 0.1)', color: '#2563eb' }}>
-              <Warehouse size={20} />
-           </div>
+      <div className="stats-grid" style={{ marginBottom: '1.5rem' }}>
+        <button className="card premium-stat" onClick={() => navigate('/warehouses')} style={{ borderLeft: '4px solid #3b82f6' }}>
            <div className="stat-label">Всього складів</div>
             <div className="stat-value">
               {(isDashboardFetching && !dashboardData) || dashboardData?.warehouseCount === undefined ? (
@@ -117,10 +102,7 @@ export default function DashboardPage() {
             </div>
         </button>
         
-        <button className="card premium-stat" onClick={() => navigate('/products')}>
-           <div className="stat-icon-wrapper" style={{ background: 'rgba(99, 102, 241, 0.1)', color: '#4f46e5' }}>
-              <Package size={20} />
-           </div>
+        <button className="card premium-stat" onClick={() => navigate('/products')} style={{ borderLeft: '4px solid #8b5cf6' }}>
            <div className="stat-label">Усього товарів</div>
             <div className="stat-value">
               {(isDashboardFetching && !dashboardData) || dashboardData?.productCount === undefined ? (
@@ -131,10 +113,7 @@ export default function DashboardPage() {
             </div>
         </button>
 
-        <button className="card premium-stat" onClick={() => navigate('/documents')}>
-           <div className="stat-icon-wrapper" style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#059669' }}>
-              <FileText size={20} />
-           </div>
+        <button className="card premium-stat" onClick={() => navigate('/documents')} style={{ borderLeft: '4px solid #f59e0b' }}>
            <div className="stat-label">Довідкові документи</div>
             <div className="stat-value">
               {(isDashboardFetching && !dashboardData) || dashboardData?.totalDocsCount === undefined ? (
@@ -146,11 +125,8 @@ export default function DashboardPage() {
         </button>
 
         <button className="card premium-stat" onClick={() => navigate('/stock?status=Low')} style={{ borderLeft: '4px solid #ef4444' }}>
-           <div className="stat-icon-wrapper" style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444' }}>
-              <ShieldAlert size={20} />
-           </div>
            <div className="stat-label">Низький запас</div>
-            <div className="stat-value" style={{ color: '#ef4444' }}>
+            <div className="stat-value">
               {isDashboardFetching && !dashboardData ? (
                 <div className="animate-pulse" style={{ height: '1.75rem', width: '3rem', backgroundColor: '#fee2e2', borderRadius: '0.375rem' }} />
               ) : (
@@ -187,13 +163,16 @@ export default function DashboardPage() {
                         {expiredItems.map((b: any, idx: number) => (
                           <tr key={idx}>
                             <td>
-                              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '200px' }}>{b.productName}</span>
-                                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Партія # {b.batchId}</span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#ef4444', flexShrink: 0 }}></div>
+                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                  <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '200px' }}>{b.productName}</span>
+                                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>Партія # {b.batchId}</span>
+                                </div>
                               </div>
                             </td>
                             <td>
-                              <span style={{ color: '#ef4444', fontWeight: 700, fontSize: '0.875rem' }}>
+                              <span style={{ color: '#000', fontWeight: 700, fontSize: '0.875rem' }}>
                                 {formatDateUA(b.expiryDate)}
                               </span>
                             </td>
@@ -247,14 +226,17 @@ export default function DashboardPage() {
                         {expiringItems.map((b: any, idx: number) => (
                           <tr key={idx}>
                             <td>
-                              <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '200px' }}>{b.productName}</span>
-                                <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{b.sku}</span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                                <div style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: '#f59e0b', flexShrink: 0 }}></div>
+                                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                                  <span className="truncate" style={{ fontWeight: 600, color: '#1e293b', maxWidth: '200px' }}>{b.productName}</span>
+                                  <span style={{ fontSize: '0.75rem', color: '#64748b' }}>{b.sku}</span>
+                                </div>
                               </div>
                             </td>
                             <td>
                               <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                <span style={{ color: '#f59e0b', fontWeight: 700, fontSize: '0.875rem' }}>
+                                <span style={{ color: '#000', fontWeight: 700, fontSize: '0.875rem' }}>
                                   {formatDateUA(b.expiryDate)}
                                 </span>
                                 <span style={{ fontSize: '0.7rem', color: '#64748b' }}>Залишилося днів: {b.daysLeft}</span>
@@ -368,8 +350,11 @@ export default function DashboardPage() {
                       tick={{ fill: '#64748b', fontSize: 10, fontWeight: 500 }} 
                       axisLine={false} 
                       tickLine={false} 
-                      dy={10} 
+                      dy={5} 
                       interval={0}
+                      angle={-45}
+                      textAnchor="end"
+                      height={70}
                     />
                     <YAxis 
                       domain={[0, 100]} 
@@ -399,7 +384,7 @@ export default function DashboardPage() {
                        {(dashboardData.warehouseLoads || []).map((entry: any, index: number) => (
                           <BarCell 
                             key={`cell-${index}`} 
-                            fill={entry.utilization > 85 ? '#ef4444' : entry.utilization > 65 ? '#f59e0b' : '#1e293b'} 
+                            fill={entry.utilization > 85 ? '#000' : entry.utilization > 65 ? '#52525b' : '#a1a1aa'} 
                             fillOpacity={0.9}
                           />
                        ))}

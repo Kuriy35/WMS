@@ -16,42 +16,42 @@ DECLARE
 BEGIN
     IF p_type = 'inbound' THEN
         IF p_warehouse_dst_id IS NULL THEN
-            RAISE EXCEPTION 'Inbound document requires warehouse_dst_id.';
+            RAISE EXCEPTION 'Вхідний документ вимагає warehouse_dst_id';
         END IF;
         IF p_counterparty_id IS NULL THEN
-            RAISE EXCEPTION 'Inbound document requires counterparty_id.';
+            RAISE EXCEPTION 'Вхідний документ вимагає counterparty_id';
         END IF;
 
     ELSIF p_type = 'outbound' THEN
         IF p_warehouse_src_id IS NULL THEN
-            RAISE EXCEPTION 'Outbound document requires warehouse_src_id.';
+            RAISE EXCEPTION 'Вихідний документ вимагає warehouse_src_id';
         END IF;
         IF p_counterparty_id IS NULL THEN
-            RAISE EXCEPTION 'Outbound document requires counterparty_id.';
+            RAISE EXCEPTION 'Вихідний документ вимагає counterparty_id';
         END IF;
 
     ELSIF p_type = 'transfer' THEN
         IF p_warehouse_src_id IS NULL THEN
-            RAISE EXCEPTION 'Transfer document requires warehouse_src_id.';
+            RAISE EXCEPTION 'Документ переміщення вимагає warehouse_src_id';
         END IF;
         IF p_warehouse_dst_id IS NULL THEN
-            RAISE EXCEPTION 'Transfer document requires warehouse_dst_id.';
+            RAISE EXCEPTION 'Документ переміщення вимагає warehouse_dst_id';
         END IF;
 
     ELSIF p_type = 'write_off' THEN
         IF p_warehouse_src_id IS NULL THEN
-            RAISE EXCEPTION 'Write-off document requires warehouse_src_id.';
+            RAISE EXCEPTION 'Документ списання вимагає warehouse_src_id';
         END IF;
         IF p_notes IS NULL OR TRIM(p_notes) = '' THEN
-            RAISE EXCEPTION 'Write-off document requires a reason in the notes field.';
+            RAISE EXCEPTION 'Документ списання вимагає причини в полі notes';
         END IF;
 
     ELSE
-        RAISE EXCEPTION 'Unknown document type: %', p_type;
+        RAISE EXCEPTION 'Невідомий тип документа: %', p_type;
     END IF;
 
     IF p_details IS NULL OR jsonb_array_length(p_details) = 0 THEN
-        RAISE EXCEPTION 'Document must contain at least one detail line.';
+        RAISE EXCEPTION 'Документ повинен містити принаймні один рядок';
     END IF;
 
     INSERT INTO document (
@@ -80,24 +80,24 @@ BEGIN
         IF NOT EXISTS (
             SELECT 1 FROM batch WHERE id = (v_detail->>'batchId')::INT
         ) THEN
-            RAISE EXCEPTION 'Batch % does not exist.', (v_detail->>'batchId')::INT;
+            RAISE EXCEPTION 'Партія % не існує', (v_detail->>'batchId')::INT;
         END IF;
 
         IF v_detail->>'cellSrcId' IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM storage_cell WHERE id = (v_detail->>'cellSrcId')::INT
         ) THEN
-            RAISE EXCEPTION 'Source cell % does not exist.', (v_detail->>'cellSrcId')::INT;
+            RAISE EXCEPTION 'Вихідна комірка % не існує', (v_detail->>'cellSrcId')::INT;
         END IF;
 
         IF v_detail->>'cellDstId' IS NOT NULL AND NOT EXISTS (
             SELECT 1 FROM storage_cell WHERE id = (v_detail->>'cellDstId')::INT
         ) THEN
-            RAISE EXCEPTION 'Destination cell % does not exist.', (v_detail->>'cellDstId')::INT;
+            RAISE EXCEPTION 'Кінцева комірка % не існує', (v_detail->>'cellDstId')::INT;
         END IF;
 
         IF p_type = 'transfer' AND p_warehouse_src_id = p_warehouse_dst_id THEN
             IF NULLIF(v_detail->>'cellSrcId', '')::INT = NULLIF(v_detail->>'cellDstId', '')::INT THEN
-                RAISE EXCEPTION 'Source and destination cells must be different for internal transfer within the same warehouse.';
+                RAISE EXCEPTION 'Вихідна та кінцева комірки повинні бути різними для внутрішнього переміщення в межах одного складу';
             END IF;
         END IF;
 
@@ -139,7 +139,7 @@ DECLARE
     v_row    RECORD;
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM warehouse WHERE id = p_warehouse_id AND is_deleted = FALSE) THEN
-        RAISE EXCEPTION 'Warehouse % does not exist or has been deleted.', p_warehouse_id;
+        RAISE EXCEPTION 'Склад % не існує або був видалений', p_warehouse_id;
     END IF;
 
     INSERT INTO inventory (
@@ -208,7 +208,7 @@ BEGIN
         WHERE  id = p_inventory_id AND status = 'completed'
     ) THEN
         RAISE EXCEPTION
-            'Inventory % is not in completed status or does not exist.', p_inventory_id;
+            'Інвентаризація % не в статусі completed або не існує', p_inventory_id;
     END IF;
 
     FOR v_line IN

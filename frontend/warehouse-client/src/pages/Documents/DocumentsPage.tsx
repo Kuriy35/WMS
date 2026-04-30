@@ -177,7 +177,7 @@ export default function DocumentsPage() {
                 </div>
               )}
               <table className="table-premium">
-                <thead>
+                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                   <tr>
                     <th>Тип</th>
                     <th>Дата</th>
@@ -273,7 +273,7 @@ export default function DocumentsPage() {
                                  </>
                                );
                             })()}
-                            {user?.role !== 'storekeeper' && (
+                            {user?.role !== 'storekeeper' && doc.status.toLowerCase() !== 'completed' && (
                               <button className="btn btn-ghost" onClick={() => handleDelete(doc.id)} disabled={deleteDoc.isPending} title="Видалити" style={{ color: '#ef4444', padding: '0 0.5rem', height: '32px' }}>
                                 <Trash2 size={16} />
                               </button>

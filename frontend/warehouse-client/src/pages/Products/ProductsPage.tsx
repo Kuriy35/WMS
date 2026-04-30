@@ -115,7 +115,7 @@ function ProductDetailsModal({ productId, onClose }: { productId: number, onClos
           <div className="card" style={{ padding: 0, border: '1px solid #e2e8f0', borderRadius: '12px' }}>
             <div className="table-container" style={{ height: '400px', overflowY: 'auto' }}>
               <table className="table-premium">
-                <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                   <tr>
                     <th>Партія</th>
                     <th>Склад / Комірка</th>
@@ -364,7 +364,7 @@ export default function ProductsPage() {
                 </div>
               )}
               <table className="table-premium">
-                <thead>
+                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                   <tr>
                     <th>Назва товару</th>
                     <th>Артикул</th>
@@ -479,7 +479,7 @@ export default function ProductsPage() {
               </div>
               <div style={{ gridColumn: 'span 2' }}>
                 <label className="form-label" style={{ color: '#64748b', fontWeight: 600 }}>Опис товару</label>
-                <textarea className="input" style={{ width: '100%', minHeight: '120px', resize: 'vertical', border: '1px solid #e2e8f0', lineHeight: 1.6 }} value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))} placeholder="Технічні характеристики товару..." />
+                <textarea className="input" style={{ width: '100%', minHeight: '120px', resize: 'vertical', border: '1px solid #e2e8f0', lineHeight: 1.6 }} value={form.description} onChange={e => setForm(f => ({...f, description: e.target.value}))} placeholder="Опис товару..." />
               </div>
               <div style={{ display: 'flex', gap: '1.25rem', justifyContent: 'flex-end', marginTop: '2rem', gridColumn: 'span 2' }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setIsCreateModalOpen(false)}>Скасувати</button>

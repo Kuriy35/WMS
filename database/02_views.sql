@@ -1,10 +1,10 @@
 CREATE VIEW v_cell_load AS
 SELECT
-    sc.id                                                        AS cell_id,
+    sc.id                                                          AS cell_id,
     sc.warehouse_id,
-    sc.name                                                      AS cell_name,
+    sc.name                                                        AS cell_name,
     sc.max_capacity,
-    COALESCE(SUM(s.quantity * p.unit_volume), 0)                 AS current_load,
+    COALESCE(SUM(s.quantity * p.unit_volume), 0)                   AS current_load,
     sc.max_capacity - COALESCE(SUM(s.quantity * p.unit_volume), 0) AS free_capacity
 FROM storage_cell sc
 LEFT JOIN stock   s  ON s.cell_id    = sc.id

@@ -391,7 +391,12 @@ public class DocumentService(AppDbContext db, ICurrentUserService currentUser) :
 
     public async Task DeleteAsync(int id, int currentUserId)
     {
-        var doc = await GetDraftOrThrowAsync(id);
+        var doc = await db.Documents.FirstOrDefaultAsync(d => d.Id == id)
+            ?? throw new KeyNotFoundException($"Документ {id} не знайдено.");
+        
+        if (doc.Status != DocumentStatus.Draft && doc.Status != DocumentStatus.Cancelled)
+            throw new InvalidOperationException("Видалення дозволено лише для чернеток або скасованих документів");
+
         db.Documents.Remove(doc);
         await db.SaveChangesAsync();
     }

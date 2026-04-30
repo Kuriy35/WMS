@@ -4,7 +4,7 @@ import { useInventories, useStartInventory, useWarehouses, useStock } from '../.
 import { useAuthStore } from '../../stores/authStore';
 import { useDebounce } from '../../hooks/useDebounce';
 import toast from 'react-hot-toast';
-import { extractError, formatDate } from '../../utils/formatters';
+import { extractError, formatDate, mapUnit } from '../../utils/formatters';
 import { 
   Search, CheckCircle2, XCircle, Clock,
   ChevronRight, Package
@@ -247,7 +247,7 @@ export default function InventoryPage() {
                             <td onClick={e => e.stopPropagation()}><input type="checkbox" checked={selectedProductIds.includes(p.productId)} onChange={() => toggleProductSelection(p.productId)} /></td>
                             <td style={{ fontWeight: 700, fontSize: '0.875rem' }}>{p.productName}</td>
                             <td><code style={{ fontSize: '0.75rem', color: '#64748b' }}>{p.sku}</code></td>
-                            <td style={{ textAlign: 'right', fontWeight: 700, fontSize: '0.875rem' }}>{p.totalQty} {p.unit}</td>
+                            <td style={{ textAlign: 'right', fontWeight: 700, fontSize: '0.875rem' }}>{p.totalQty} {mapUnit(p.unit)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -277,7 +277,7 @@ export default function InventoryPage() {
                 </div>
               )}
               <table className="table-premium">
-                <thead>
+                <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                   <tr>
                     <th>Склад</th>
                     <th>Дата початку</th>

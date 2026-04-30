@@ -192,7 +192,7 @@ export default function InventoryDetailPage() {
               <>
                 <div style={{ flex: 1, overflowY: 'auto' }}>
                   <table className="table-premium" style={{ tableLayout: 'fixed' }}>
-                    <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#fff' }}>
+                    <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: '#fff', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
                       <tr>
                         <th style={{ width: 'auto', fontSize: '0.7rem' }}>Товар та Комірка</th>
                         <th style={{ width: '75px', textAlign: 'center', fontSize: '0.7rem' }}>Система</th>
